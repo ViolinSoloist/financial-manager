@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F4F7FB" />
+    <title>Organiza — Início</title>
+    <script type="module" crossorigin src="/assets/index-D5hXPcfC.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DIDj6ZwP.css">
+  </head>
+  <body>
+    <aside class="sidebar" aria-label="Navegação principal">
+      <a class="brand" href="#home" data-route="home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M7.5 12.5V27h17V12.5M13 27v-8h6v8"/></svg>
+        </span>
+        <span>Organiza<small>Seu caderno financeiro</small></span>
+      </a>
+
+      <nav class="side-nav">
+        <a class="nav-link current" href="#home" data-route="home" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>
+          <span>Início</span>
+        </a>
+        <a class="nav-link" href="#transactions" data-route="transactions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15m0 0-3-3m3 3-3 3M20 17H5m0 0 3-3m-3 3 3 3"/></svg>
+          <span>Transações</span>
+        </a>
+        <a class="nav-link" href="#analytics" data-route="analytics">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7"/></svg>
+          <span>Análises</span>
+        </a>
+        <a class="nav-link" href="#budgets" data-route="budgets">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 9h8m-8 4h8m-8 4h5"/></svg>
+          <span>Orçamentos</span>
+        </a>
+        <a class="nav-link" href="#goals" data-route="goals">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m6-14H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6"/></svg>
+          <span>Metas</span>
+        </a>
+        <a class="nav-link" href="#bills" data-route="bills">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-3.5-6 3.5zM9 8h6m-6 4h6"/></svg>
+          <span>Contas e assinaturas</span>
+        </a>
+        <a class="nav-link" href="#assets" data-route="assets">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8m5 12V4m5 16v-9m5 9V6"/></svg>
+          <span>Reserva e investimentos</span>
+        </a>
+        <a class="nav-link" href="#settings" data-route="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>
+          <span>Configurações</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="profile-button" type="button" disabled>
+          <span class="avatar">C</span>
+          <span class="profile-copy"><b>Carlos</b><small>Finanças pessoais</small></span>
+          <span class="profile-menu">Perfil</span>
+        </button>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="greeting">
+        <strong>Bom dia, Carlos</strong>
+        <span>Quarta-feira, 23 de dezembro de 2026</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="notification-button" type="button" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg>
+          <span>Notificações</span>
+          <i aria-hidden="true"></i>
+        </button>
+        <button class="top-profile" type="button" disabled>
+          <span class="avatar">C</span>
+          <span><b>Carlos</b><small>Conta pessoal</small></span>
+          <span class="profile-menu">Perfil</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="scroll-content" id="main-content">
+      <section class="app-page" id="home" data-page="home" data-title="Início">
+      <div class="page-wrap">
+        <header class="page-intro">
+          <div>
+            <p class="eyebrow">Seu dinheiro, em perspectiva</p>
+            <h1>Movimentações</h1>
+            <p class="intro-copy">Entradas, saídas e compromissos em perspectiva.</p>
+          </div>
+          <div class="intro-controls">
+            <a class="transaction-action-button expense" href="#transactions" data-route="transactions" data-open-entry="expense">
+              <span class="transaction-action-symbol" aria-hidden="true">−</span>
+              <span class="transaction-action-copy"><strong>Adicionar gasto</strong><small>Lançar uma saída</small></span>
+            </a>
+            <a class="transaction-action-button income" href="#transactions" data-route="transactions" data-open-entry="income">
+              <span class="transaction-action-symbol" aria-hidden="true">+</span>
+              <span class="transaction-action-copy"><strong>Adicionar ganho</strong><small>Lançar uma entrada</small></span>
+            </a>
+          </div>
+        </header>
+        <p class="transaction-storage-error" id="dashboard-data-error" role="alert" hidden></p>
+
+        <section class="dashboard-summary" aria-label="Resumo do período e insight">
+          <div class="metric-grid" aria-label="Indicadores financeiros">
+            <button class="metric-card period-toggle-card" type="button" data-period-toggle data-metric="income">
+              <span class="metric-top"><span data-period-heading>Entradas realizadas</span><span class="metric-symbol income-symbol" aria-hidden="true">+</span></span>
+              <strong class="money" data-period-value>—</strong>
+              <small data-period-range></small>
+              <small data-period-pending></small>
+              <small class="period-touch-hint">Toque para alternar o período</small>
+              <span class="period-toggle-overlay" aria-hidden="true"><strong data-period-label>Mês</strong><small>Clique para alternar entre dia, semana, mês e ano.</small></span>
+            </button>
+            <button class="metric-card period-toggle-card" type="button" data-period-toggle data-metric="expenses">
+              <span class="metric-top"><span data-period-heading>Saídas realizadas</span><span class="metric-symbol expense-symbol" aria-hidden="true">−</span></span>
+              <strong class="money" data-period-value>—</strong>
+              <small data-period-range></small>
+              <small data-period-pending></small>
+              <small class="period-touch-hint">Toque para alternar o período</small>
+              <span class="period-toggle-overlay" aria-hidden="true"><strong data-period-label>Mês</strong><small>Clique para alternar entre dia, semana, mês e ano.</small></span>
+            </button>
+            <article class="metric-card">
+              <div class="metric-top"><span>Contas fixas pendentes</span><span class="metric-symbol pending-symbol" aria-hidden="true">!</span></div>
+              <strong class="money" id="dashboard-pending-total">R$ 0,00</strong>
+              <small id="dashboard-pending-count">0 lançamentos pendentes</small>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top"><span>Rendimento dos investimentos</span><span class="metric-symbol invest-symbol" aria-hidden="true">%</span></div>
+              <strong class="money">—</strong>
+              <small>Sem dados de investimento registrados.</small>
+            </article>
+          </div>
+          <article class="insight-card">
+            <span class="insight-label" id="dashboard-insight-label">UM OLHAR SOBRE O MÊS</span>
+            <span class="insight-sign" id="dashboard-insight-sign" aria-hidden="true">·</span>
+            <h2 id="dashboard-insight-title">Registre suas movimentações para ver comparações.</h2>
+            <p id="dashboard-insight-copy">As observações aparecem quando há dados reais suficientes.</p>
+            <div class="insight-foot"><span id="dashboard-insight-foot">Sem valores de demonstração.</span><a href="#analytics">Ver análises</a></div>
+          </article>
+        </section>
+
+        <section class="chart-grid" id="movimento" aria-label="Gráficos financeiros">
+          <article class="surface-card flow-card">
+            <header class="section-heading">
+              <div><p class="eyebrow" id="dashboard-flow-range">Histórico registrado</p><h2>Entradas e saídas</h2></div>
+              <span class="chart-period">Últimos 6 meses</span>
+            </header>
+            <div class="chart-legend">
+              <span><i class="legend-dot legend-income"></i>Entradas</span>
+              <span><i class="legend-dot legend-expense"></i>Saídas realizadas</span>
+            </div>
+            <div class="flow-chart-scroll">
+              <div class="flow-chart" id="dashboard-flow-chart" role="img" aria-label="Entradas e saídas realizadas nos últimos seis meses"></div>
+              <p class="chart-empty" id="dashboard-flow-empty" hidden>Sem movimentações realizadas neste período.</p>
+            </div>
+            <p class="chart-caption">Valores realizados por mês; lançamentos pendentes ficam fora do gráfico.</p>
+          </article>
+
+          <article class="surface-card spending-card">
+            <header class="section-heading">
+              <div><p class="eyebrow" id="dashboard-spending-range">Mês atual</p><h2>Para onde foi o dinheiro</h2></div>
+              <span class="chart-period">Realizado</span>
+            </header>
+            <div class="spending-content">
+              <div class="donut-wrap" id="dashboard-donut-wrap">
+                <div class="donut-chart" id="dashboard-donut" role="img" aria-label="Distribuição dos gastos por categoria">
+                  <span class="donut-total-label">Total realizado</span>
+                  <strong class="donut-total-value" id="dashboard-donut-total">R$ 0,00</strong>
+                </div>
+                <p class="chart-empty" id="dashboard-donut-empty" hidden>Sem gastos realizados neste mês.</p>
+              </div>
+              <ul class="category-list" id="dashboard-category-list"></ul>
+            </div>
+            <p class="chart-caption" id="dashboard-category-caption">Categorias sobre saídas pagas no mês atual.</p>
+          </article>
+        </section>
+
+        <section class="surface-card transactions-card" id="transacoes">
+          <header class="section-heading transaction-heading">
+            <div><p class="eyebrow">Atividade recente</p><h2>Últimas transações</h2><p class="section-subtitle">Movimentações mais recentes salvas no seu controle.</p></div>
+            <a class="text-link" href="#transactions">Ver todas as transações</a>
+          </header>
+          <div class="transaction-table" role="table" aria-label="Últimas transações">
+            <div class="transaction-header" role="row">
+              <span role="columnheader">Movimento</span><span role="columnheader">Categoria</span><span role="columnheader">Data</span><span role="columnheader">Tipo</span><span role="columnheader" class="align-right">Valor</span>
+            </div>
+            <div id="dashboard-transactions"></div>
+            <p class="dashboard-empty" id="dashboard-transactions-empty" hidden>Nenhum lançamento foi registrado ainda.</p>
+          </div>
+        </section>
+
+        <section class="bills-section" aria-label="Contas fixas pendentes">
+          <article class="surface-card summary-card bills-card" id="contas">
+            <header class="section-heading">
+              <div><p class="eyebrow">Acompanhe os vencimentos</p><h2>Contas fixas pendentes</h2></div>
+              <a class="text-link" href="#bills">Ver contas</a>
+            </header>
+            <div id="dashboard-bills-list"></div>
+            <p class="dashboard-empty" id="dashboard-bills-empty">Nenhuma conta fixa pendente.</p>
+          </article>
+        </section>
+      </div>
+      </section>
+
+      <section class="app-page transactions-page" id="transactions" data-page="transactions" data-title="Transações" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Controle financeiro</p><h1>Transações</h1><p class="intro-copy">Escolha uma ação para registrar seu movimento.</p></div>
+          </header>
+
+          <div class="transaction-action-grid" aria-label="Adicionar movimento">
+            <button class="transaction-action-button expense" type="button" data-open-entry="expense">
+              <span class="transaction-action-symbol" aria-hidden="true">−</span>
+              <span class="transaction-action-copy"><strong>Adicionar gasto</strong><small>Gasto do dia a dia</small></span>
+            </button>
+            <button class="transaction-action-button income" type="button" data-open-entry="income">
+              <span class="transaction-action-symbol" aria-hidden="true">+</span>
+              <span class="transaction-action-copy"><strong>Adicionar ganho</strong><small>Valor que entrou</small></span>
+            </button>
+          </div>
+
+          <p class="transaction-local-note">Os lançamentos ficam salvos neste navegador; ainda não há sincronização entre dispositivos.</p>
+
+          <section class="ledger-results" aria-label="Lançamentos salvos">
+            <p class="ledger-result-count" id="transaction-result-count" role="status" aria-live="polite"></p>
+            <p class="transaction-feedback" id="transaction-feedback" role="status" aria-live="polite" hidden></p>
+            <p class="transaction-storage-error" id="transaction-storage-error" role="alert" hidden></p>
+            <article class="transaction-empty surface-card" id="transaction-empty" hidden>
+              <p class="eyebrow">Seu controle começa aqui</p>
+              <h2>Ainda não há lançamentos.</h2>
+              <p>Use um dos botões acima para registrar sua primeira entrada ou saída.</p>
+            </article>
+            <div class="transaction-list" id="transaction-list" role="list"></div>
+          </section>
+
+          <dialog class="transaction-dialog" id="transaction-dialog" aria-labelledby="transaction-dialog-title">
+            <form id="transaction-form">
+              <header class="dialog-heading">
+                <div>
+                  <p class="eyebrow">Movimentação financeira</p>
+                  <h2 id="transaction-dialog-title">Novo lançamento</h2>
+                  <p class="dialog-subtitle" id="transaction-dialog-subtitle"></p>
+                </div>
+                <button class="dialog-close" type="button" data-close-transaction-dialog aria-label="Fechar">×</button>
+              </header>
+
+              <div class="transaction-kind-toggle" role="group" aria-label="Tipo de movimento">
+                <button class="current" type="button" data-entry-kind="dynamic" aria-pressed="true">Dinâmico</button>
+                <button type="button" data-entry-kind="fixed" aria-pressed="false">Fixo</button>
+              </div>
+
+              <fieldset class="transaction-fields" id="dynamic-entry-fields">
+                <label class="transaction-form-field" for="transaction-amount">
+                  <span>Valor</span>
+                  <input id="transaction-amount" name="amount" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="transaction-date">
+                  <span>Data</span>
+                  <input id="transaction-date" name="date" type="date" required />
+                </label>
+                <label class="time-toggle">
+                  <input id="transaction-time-enabled" type="checkbox" />
+                  <span>Informar horário</span>
+                </label>
+                <label class="transaction-form-field transaction-time-field" for="transaction-time" id="transaction-time-field" hidden>
+                  <span>Horário</span>
+                  <input id="transaction-time" name="time" type="time" disabled />
+                </label>
+                <label class="transaction-form-field" for="transaction-category" id="expense-category-field">
+                  <span>Categoria</span>
+                  <select id="transaction-category" name="categoryId" required></select>
+                </label>
+                <label class="transaction-form-field" for="transaction-description" id="expense-detail-field">
+                  <span>Detalhe <small>(opcional)</small></span>
+                  <input id="transaction-description" name="description" type="text" maxlength="120" placeholder="Ex.: almoço com amigos" autocomplete="off" />
+                </label>
+                <label class="transaction-form-field" for="transaction-income-origin" id="income-origin-field" hidden>
+                  <span>Nome da entrada</span>
+                  <input id="transaction-income-origin" name="incomeOrigin" type="text" maxlength="120" placeholder="Ex.: salário, venda, presente" autocomplete="off" disabled />
+                </label>
+              </fieldset>
+
+              <fieldset class="transaction-fields fixed-entry-fields" id="fixed-entry-fields" disabled hidden>
+                <label class="transaction-form-field" for="fixed-template-select">
+                  <span id="fixed-template-label">Conta ou assinatura</span>
+                  <select id="fixed-template-select" name="fixedTemplateId"></select>
+                </label>
+                <p class="fixed-template-empty" id="fixed-template-empty" hidden>
+                  <span id="fixed-template-empty-message">Você ainda não cadastrou itens fixos.</span>
+                  <a href="#bills" data-route="bills" data-close-transaction-dialog>Ir para Contas e assinaturas</a>
+                </p>
+              </fieldset>
+
+              <p class="transaction-form-note" id="transaction-form-note">A data começa no dia de hoje. Você pode alterá-la e incluir um horário se quiser.</p>
+              <p class="transaction-form-error" id="transaction-form-error" role="alert" hidden></p>
+
+              <footer class="dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-transaction-dialog>Cancelar</button>
+                <button class="add-transaction" type="submit">Adicionar gasto</button>
+              </footer>
+            </form>
+          </dialog>
+        </div>
+      </section>
+
+      <section class="app-page analytics-page" id="analytics" data-page="analytics" data-title="Análises" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Entenda seus hábitos</p><h1>Análises</h1><p class="intro-copy">Movimentações reais, comparações claras e compromissos separados do que já aconteceu.</p></div>
+          </header>
+          <p class="transaction-storage-error" id="analytics-data-error" role="alert" hidden></p>
+          <section class="analytics-summary-grid" aria-label="Resumo deste mês">
+            <article class="analytics-kpi income-kpi"><span>Entradas recebidas</span><strong id="analytics-income-total">R$ 0,00</strong><small id="analytics-income-period">Mês atual</small></article>
+            <article class="analytics-kpi expense-kpi"><span>Saídas pagas</span><strong id="analytics-expense-total">R$ 0,00</strong><small id="analytics-expense-period">Mês atual</small></article>
+            <article class="analytics-kpi"><span>Fluxo líquido realizado</span><strong id="analytics-net-total">R$ 0,00</strong><small>Entradas menos saídas pagas</small></article>
+            <article class="analytics-kpi pending-kpi">
+              <span>Pendências em aberto</span>
+              <div class="analytics-pending-kpi-values">
+                <div><small>A pagar</small><strong id="analytics-pending-expense-total">R$ 0,00</strong></div>
+                <div><small>A receber</small><strong id="analytics-pending-income-total">R$ 0,00</strong></div>
+              </div>
+              <small id="analytics-pending-count">Nenhum lançamento pendente</small>
+            </article>
+          </section>
+
+          <section class="surface-card analytics-trend-card">
+            <header class="section-heading analytics-section-heading">
+              <div><p class="eyebrow">Histórico de movimentações</p><h2>Entradas, saídas e saldo líquido</h2><p class="section-subtitle" id="analytics-trend-caption">Somente lançamentos realizados.</p></div>
+              <div class="analytics-range-toggle" role="group" aria-label="Período do histórico">
+                <button type="button" data-analytics-months="6" aria-pressed="true">6 meses</button>
+                <button type="button" data-analytics-months="12" aria-pressed="false">12 meses</button>
+              </div>
+            </header>
+            <div class="analytics-chart-legend">
+              <span><i class="legend-dot legend-income"></i>Entradas</span>
+              <span><i class="legend-dot legend-expense"></i>Saídas</span>
+              <span><i class="legend-dot legend-net"></i>Fluxo líquido</span>
+            </div>
+            <div class="analytics-chart-scroll">
+              <div class="analytics-month-chart" id="analytics-month-chart" role="img" aria-label="Gráfico de movimentações mensais"></div>
+              <p class="chart-empty" id="analytics-month-chart-empty" hidden>O gráfico aparecerá quando houver movimentações realizadas.</p>
+            </div>
+          </section>
+
+          <div class="analytics-detail-grid">
+            <section class="surface-card analytics-detail-card">
+              <header class="section-heading"><div><p class="eyebrow">Saídas pagas neste mês</p><h2>Gastos por categoria</h2></div><strong id="analytics-category-total">R$ 0,00</strong></header>
+              <ul class="analytics-category-list" id="analytics-category-list"></ul>
+              <p class="chart-empty" id="analytics-category-empty" hidden>Nenhuma saída paga neste mês.</p>
+            </section>
+            <section class="surface-card analytics-detail-card">
+              <header class="section-heading"><div><p class="eyebrow">Movimentações realizadas neste mês</p><h2>Fixos e dinâmicos</h2></div></header>
+              <div class="analytics-classification" id="analytics-classification-list"></div>
+              <p class="chart-empty" id="analytics-classification-empty" hidden>Nenhuma movimentação realizada neste mês.</p>
+            </section>
+            <section class="surface-card analytics-detail-card">
+              <header class="section-heading"><div><p class="eyebrow">Mesmo intervalo do mês anterior</p><h2>Comparação mensal</h2></div></header>
+              <div class="analytics-comparison" id="analytics-comparison"></div>
+              <p class="chart-empty" id="analytics-comparison-empty" hidden>É preciso registrar movimentações em ambos os períodos para comparar.</p>
+            </section>
+            <section class="surface-card analytics-detail-card">
+              <header class="section-heading"><div><p class="eyebrow">Projeção recorrente</p><h2>Fixos esperados por mês</h2></div></header>
+              <div class="analytics-fixed-totals">
+                <div><span>Entradas fixas</span><strong id="analytics-fixed-income">R$ 0,00</strong></div>
+                <div><span>Saídas fixas</span><strong id="analytics-fixed-expense">R$ 0,00</strong></div>
+                <div><span>Resultado</span><strong id="analytics-fixed-net">R$ 0,00</strong></div>
+              </div>
+              <p class="analytics-footnote">Equivalente mensal; pagamentos e recebimentos únicos não entram.</p>
+            </section>
+            <section class="surface-card analytics-detail-card">
+              <header class="section-heading analytics-pending-heading">
+                <div><p class="eyebrow">Valores ainda não realizados</p><h2>O que está pendente</h2></div>
+                <div class="analytics-pending-totals" aria-label="Totais pendentes">
+                  <div><small>A pagar</small><strong id="analytics-pending-detail-expense-total">R$ 0,00</strong></div>
+                  <div><small>A receber</small><strong id="analytics-pending-detail-income-total">R$ 0,00</strong></div>
+                </div>
+              </header>
+              <div class="analytics-pending-list" id="analytics-pending-list"></div>
+              <p class="chart-empty" id="analytics-pending-empty">Nenhum lançamento pendente.</p>
+            </section>
+          </div>
+
+          <section class="surface-card analytics-insights-card">
+            <header class="section-heading"><div><p class="eyebrow">Leitura dos seus dados</p><h2>Observações</h2></div></header>
+            <ul id="analytics-insights-list" class="analytics-insights-list"></ul>
+          </section>
+          <p class="analytics-data-note">As análises consideram apenas transações registradas. Rendimentos de investimentos não estão disponíveis porque ainda não há registros de investimentos.</p>
+        </div>
+      </section>
+
+      <section class="app-page placeholder-page" id="budgets" data-page="budgets" data-title="Orçamentos" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Planejamento</p><h1>Orçamentos</h1><p class="intro-copy">Defina limites por período e categoria.</p></div>
+          </header>
+          <article class="placeholder-content">
+            <span class="placeholder-number">03</span>
+            <h2>Orçamentos ainda não estão ativos.</h2>
+            <p>Esta página está preparada para uma etapa futura do roteiro.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-page placeholder-page" id="goals" data-page="goals" data-title="Metas" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Planos financeiros</p><h1>Metas</h1><p class="intro-copy">Acompanhe objetivos e valores reservados para cada um.</p></div>
+          </header>
+          <article class="placeholder-content">
+            <span class="placeholder-number">04</span>
+            <h2>Metas serão adicionadas mais adiante.</h2>
+            <p>Os valores de demonstração do Início não são metas salvas.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-page bills-page" id="bills" data-page="bills" data-title="Contas e assinaturas" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Organização recorrente</p><h1>Contas e assinaturas</h1><p class="intro-copy">Acompanhe compromissos fixos, recebimentos e valores esperados.</p></div>
+            <div class="intro-controls">
+              <button class="add-transaction" type="button" data-open-fixed-template><span aria-hidden="true">+</span> Cadastrar compromisso</button>
+            </div>
+          </header>
+          <p class="fixed-template-page-note">Débitos e ganhos automáticos entram como realizados. Contas, ganhos manuais e itens únicos podem ser confirmados em Transações.</p>
+          <p class="transaction-storage-error" id="fixed-template-storage-error" role="alert" hidden></p>
+          <p class="transaction-feedback" id="fixed-template-feedback" role="status" aria-live="polite" hidden></p>
+          <section class="fixed-template-totals" aria-label="Totais recorrentes esperados por mês">
+            <article><span>Ganhos fixos esperados</span><strong id="expected-fixed-income">R$ 0,00</strong><small>Equivalente mensal</small></article>
+            <article><span>Despesas fixas esperadas</span><strong id="expected-fixed-expense">R$ 0,00</strong><small>Equivalente mensal</small></article>
+            <article><span>Resultado fixo esperado</span><strong id="expected-fixed-profit">R$ 0,00</strong><small>Ganhos menos despesas</small></article>
+          </section>
+          <div class="fixed-template-columns">
+            <section class="fixed-template-group expense-group" aria-labelledby="fixed-expenses-heading">
+              <header class="fixed-template-group-heading"><span class="fixed-template-group-mark" aria-hidden="true">−</span><div><p class="eyebrow">Saídas previstas</p><h2 id="fixed-expenses-heading">Despesas</h2></div></header>
+              <div class="fixed-template-group-items">
+                <section class="fixed-template-section" id="fixed-subscription-section" aria-labelledby="fixed-subscriptions-heading">
+                  <header><div><p class="eyebrow">Débito automático</p><h3 id="fixed-subscriptions-heading">Assinaturas</h3></div></header>
+                  <div id="fixed-subscription-list" class="fixed-template-list"></div>
+                  <p class="fixed-template-empty-list" id="fixed-subscription-empty">Nenhuma assinatura cadastrada.</p>
+                </section>
+                <section class="fixed-template-section" id="fixed-bill-section" aria-labelledby="fixed-bills-heading">
+                  <header><div><p class="eyebrow">Lançadas manualmente</p><h3 id="fixed-bills-heading">Contas</h3></div></header>
+                  <div id="fixed-bill-list" class="fixed-template-list"></div>
+                  <p class="fixed-template-empty-list" id="fixed-bill-empty">Nenhuma conta cadastrada.</p>
+                </section>
+                <section class="fixed-template-section" id="fixed-one-time-expense-section" aria-labelledby="fixed-one-time-expenses-heading">
+                  <header><div><p class="eyebrow">Com vencimento</p><h3 id="fixed-one-time-expenses-heading">Pagamentos únicos</h3></div></header>
+                  <div id="fixed-one-time-expense-list" class="fixed-template-list"></div>
+                  <p class="fixed-template-empty-list" id="fixed-one-time-expense-empty">Nenhum pagamento único cadastrado.</p>
+                </section>
+              </div>
+              <p class="fixed-template-group-empty" id="fixed-expenses-empty">Nenhuma despesa fixa cadastrada.</p>
+            </section>
+            <section class="fixed-template-group income-group" aria-labelledby="fixed-incomes-heading">
+              <header class="fixed-template-group-heading"><span class="fixed-template-group-mark" aria-hidden="true">+</span><div><p class="eyebrow">Entradas previstas</p><h2 id="fixed-incomes-heading">Ganhos</h2></div></header>
+              <div class="fixed-template-group-items">
+                <section class="fixed-template-section" id="fixed-income-section" aria-labelledby="fixed-income-heading">
+                  <header><div><p class="eyebrow">Recorrentes</p><h3 id="fixed-income-heading">Ganhos fixos</h3></div></header>
+                  <div id="fixed-income-list" class="fixed-template-list"></div>
+                  <p class="fixed-template-empty-list" id="fixed-income-empty">Nenhum ganho fixo cadastrado.</p>
+                </section>
+                <section class="fixed-template-section" id="fixed-one-time-income-section" aria-labelledby="fixed-one-time-incomes-heading">
+                  <header><div><p class="eyebrow">Com previsão de recebimento</p><h3 id="fixed-one-time-incomes-heading">Recebimentos únicos</h3></div></header>
+                  <div id="fixed-one-time-income-list" class="fixed-template-list"></div>
+                  <p class="fixed-template-empty-list" id="fixed-one-time-income-empty">Nenhum recebimento único cadastrado.</p>
+                </section>
+              </div>
+              <p class="fixed-template-group-empty" id="fixed-incomes-empty">Nenhuma entrada fixa ou prevista cadastrada.</p>
+            </section>
+          </div>
+
+          <dialog class="transaction-dialog" id="fixed-template-dialog" aria-labelledby="fixed-template-dialog-title">
+            <form id="fixed-template-form">
+              <header class="dialog-heading">
+                <div><p class="eyebrow">Novo compromisso</p><h2 id="fixed-template-dialog-title">Cadastrar compromisso</h2></div>
+                <button class="dialog-close" type="button" data-close-fixed-template-dialog aria-label="Fechar">×</button>
+              </header>
+              <div class="fixed-template-form-fields">
+                <label class="transaction-form-field" for="fixed-template-kind">
+                  <span>Tipo de compromisso</span>
+                  <select id="fixed-template-kind" name="kind">
+                    <option value="subscription">Assinatura com débito automático</option>
+                    <option value="bill">Conta para pagar manualmente</option>
+                    <option value="fixed-income">Ganho fixo</option>
+                    <option value="one-time-expense">Pagamento único</option>
+                    <option value="one-time-income">Recebimento único</option>
+                  </select>
+                </label>
+                <label class="transaction-form-field" for="fixed-template-name">
+                  <span>Nome</span>
+                  <input id="fixed-template-name" name="name" type="text" maxlength="120" placeholder="Ex.: aluguel, salário, valor emprestado" required />
+                </label>
+                <label class="transaction-form-field" for="fixed-template-amount">
+                  <span>Valor</span>
+                  <input id="fixed-template-amount" name="amount" type="text" inputmode="decimal" placeholder="R$ 0,00" required />
+                </label>
+                <label class="transaction-form-field" for="fixed-template-category" id="fixed-template-category-field">
+                  <span>Categoria</span>
+                  <select id="fixed-template-category" name="categoryId"></select>
+                </label>
+                <label class="transaction-form-field" for="fixed-template-frequency" id="fixed-template-frequency-field">
+                  <span>Frequência</span>
+                  <select id="fixed-template-frequency" name="frequency">
+                    <option value="monthly">Mensal</option>
+                    <option value="weekly">Semanal</option>
+                    <option value="daily">Diária</option>
+                    <option value="semiannual">Semestral</option>
+                    <option value="annual">Anual</option>
+                    <option value="custom">Outro intervalo</option>
+                  </select>
+                </label>
+                <label class="transaction-form-field" for="fixed-template-cycle-day" id="fixed-template-cycle-field">
+                  <span>Dia do ciclo</span>
+                  <input id="fixed-template-cycle-day" name="cycleDay" type="number" min="1" max="31" value="1" />
+                </label>
+                <label class="transaction-form-field" for="fixed-template-interval" id="fixed-template-interval-field" hidden>
+                  <span>Intervalo</span>
+                  <input id="fixed-template-interval" name="interval" type="number" min="1" max="365" value="2" disabled />
+                </label>
+                <label class="transaction-form-field" for="fixed-template-unit" id="fixed-template-unit-field" hidden>
+                  <span>Unidade do intervalo</span>
+                  <select id="fixed-template-unit" name="unit" disabled>
+                    <option value="days">Dias</option>
+                    <option value="weeks">Semanas</option>
+                    <option value="months">Meses</option>
+                  </select>
+                </label>
+                <label class="transaction-form-field" for="fixed-template-expires-on" id="fixed-template-expires-field" hidden>
+                  <span>Validade até</span>
+                  <input id="fixed-template-expires-on" name="expiresOn" type="date" disabled />
+                </label>
+                <label class="transaction-form-field" for="fixed-template-due-on" id="fixed-template-due-field" hidden>
+                  <span>Data de vencimento / recebimento</span>
+                  <input id="fixed-template-due-on" name="dueOn" type="date" disabled />
+                </label>
+                <label class="transaction-form-field fixed-template-automatic" for="fixed-template-auto-generate" id="fixed-template-auto-field" hidden>
+                  <input id="fixed-template-auto-generate" name="autoGenerate" type="checkbox" checked disabled />
+                  <span>Adicionar automaticamente nos lançamentos em cada ciclo</span>
+                </label>
+              </div>
+              <p class="transaction-form-note" id="fixed-template-form-note">A assinatura será lançada automaticamente na data de cada ciclo.</p>
+              <p class="transaction-form-error" id="fixed-template-form-error" role="alert" hidden></p>
+              <footer class="dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-fixed-template-dialog>Cancelar</button>
+                <button class="add-transaction" type="submit">Salvar compromisso</button>
+              </footer>
+            </form>
+          </dialog>
+        </div>
+      </section>
+
+      <section class="app-page placeholder-page" id="assets" data-page="assets" data-title="Reserva e investimentos" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Patrimônio protegido</p><h1>Reserva e investimentos</h1><p class="intro-copy">Acompanhe separadamente dinheiro disponível, reserva e investimentos.</p></div>
+          </header>
+          <article class="placeholder-content">
+            <span class="placeholder-number">06</span>
+            <h2>Seu patrimônio ainda não está sendo calculado.</h2>
+            <p>Valores ilustrativos do Início não representam contas ou investimentos cadastrados.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-page placeholder-page" id="settings" data-page="settings" data-title="Configurações" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Preferências pessoais</p><h1>Configurações</h1><p class="intro-copy">Ajustes da sua experiência no Organiza.</p></div>
+          </header>
+          <article class="placeholder-content">
+            <span class="placeholder-number">07</span>
+            <h2>Configurações serão incluídas em uma etapa futura.</h2>
+            <p>Esta versão não armazena perfil nem preferências.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-page placeholder-page" id="more" data-page="more" data-title="Mais áreas" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Organiza</p><h1>Mais áreas</h1><p class="intro-copy">Acesse as demais partes do seu planejamento financeiro.</p></div>
+          </header>
+          <nav class="more-links" aria-label="Outras áreas">
+            <a class="more-link-card" href="#budgets" data-route="budgets"><strong>Orçamentos</strong><span>Limites por categoria</span></a>
+            <a class="more-link-card" href="#goals" data-route="goals"><strong>Metas</strong><span>Objetivos financeiros</span></a>
+            <a class="more-link-card" href="#bills" data-route="bills"><strong>Contas e assinaturas</strong><span>Compromissos recorrentes</span></a>
+            <a class="more-link-card" href="#assets" data-route="assets"><strong>Reserva e investimentos</strong><span>Patrimônio protegido</span></a>
+            <a class="more-link-card" href="#settings" data-route="settings"><strong>Configurações</strong><span>Preferências pessoais</span></a>
+          </nav>
+        </div>
+      </section>
+
+      <section class="app-page placeholder-page" id="not-found" data-page="not-found" data-title="Página não encontrada" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div><p class="eyebrow">Organiza</p><h1>Página não encontrada</h1><p class="intro-copy">O endereço acessado não corresponde a uma área do sistema.</p></div>
+          </header>
+          <a class="text-link" href="#home" data-route="home">Voltar ao início</a>
+        </div>
+      </section>
+    </main>
+
+    <nav class="mobile-nav" aria-label="Navegação celular">
+      <a class="current" href="#home" data-route="home" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span>Início</span>
+      </a>
+      <a href="#transactions" data-route="transactions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15m0 0-3-3m3 3-3 3M20 17H5m0 0 3-3m-3 3 3 3"/></svg><span>Transações</span></a>
+      <a href="#analytics" data-route="analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7"/></svg><span>Análises</span></a>
+      <a href="#more" data-route="more" data-route-group="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Mais</span></a>
+    </nav>
+  </body>
+</html>
