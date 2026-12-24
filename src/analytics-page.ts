@@ -4,19 +4,37 @@ import {
   compareWithPreviousMonth,
   expensesByCategory,
   financialInsights,
+  listAnalyticsMonths,
   monthlyFinancialFlow,
 } from "./domain/analytics";
+import type { AnalyticsMonthOption } from "./domain/analytics";
+import type { DateRange } from "./domain/date-range";
 import { formatDueCountdown } from "./domain/dates";
 import { dashboardPeriodRange } from "./dashboard-periods";
 import { addMoney, formatMoney, moneyFromCents } from "./domain/money";
-import type { FinancialEntry, FixedEntryTemplate, LocalDate } from "./domain/model";
+import type {
+  FinancialEntry,
+  FixedEntryTemplate,
+  LocalDate,
+} from "./domain/model";
 import { monthlyEquivalentCents } from "./domain/fixed-template-schedule";
 import { financialDataChangedEvent } from "./financial-data-events";
+import { renderPointLineChart } from "./point-line-chart";
 import type { FixedTemplateCatalog } from "./fixed-templates-page";
 import {
   loadTransactions,
   TransactionStorageError,
 } from "./storage/transaction-repository";
+import type { KeyValueStorage } from "./storage/transaction-repository";
+
+interface ActivePeriodContext {
+  readonly availableMonths: readonly AnalyticsMonthOption[];
+  readonly selectedOption: AnalyticsMonthOption | null;
+  readonly range: DateRange;
+  readonly referenceDate: LocalDate;
+  readonly isCurrent: boolean;
+  readonly periodCaption: string;
+}
 
 function requiredElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -43,7 +61,20 @@ function dateLabel(date: LocalDate): string {
     .replace(/\./g, "");
 }
 
-function amountOf(entries: readonly FinancialEntry[]): ReturnType<typeof moneyFromCents> {
+function chartMonthLabel(month: LocalDate): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const name = new Intl.DateTimeFormat("pt-BR", {
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(Date.UTC(year, monthNumber - 1, 1)))
+    .replace(/\./g, "");
+  return `${name}/${String(year).slice(-2)}`;
+}
+
+function amountOf(
+  entries: readonly FinancialEntry[],
+): ReturnType<typeof moneyFromCents> {
   return entries.reduce(
     (total, entry) => addMoney(total, entry.amountCents),
     moneyFromCents(0),
@@ -76,6 +107,7 @@ function comparePeriodTotals(
 
 export function initializeAnalyticsPage(
   fixedTemplateCatalog: FixedTemplateCatalog,
+  storage: KeyValueStorage = window.localStorage,
 ): void {
   const errorMessage = requiredElement<HTMLElement>("#analytics-data-error");
   const incomeTotal = requiredElement<HTMLElement>("#analytics-income-total");
@@ -93,62 +125,118 @@ export function initializeAnalyticsPage(
   const rangeButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-analytics-months]"),
   );
-  const trendCaption = requiredElement<HTMLElement>(
-    "#analytics-trend-caption",
-  );
-  const monthlyChart = requiredElement<HTMLElement>(
-    "#analytics-month-chart",
-  );
-  const monthlyChartEmpty = requiredElement<HTMLElement>(
-    "#analytics-month-chart-empty",
-  );
-  const categoryTotal = requiredElement<HTMLElement>(
-    "#analytics-category-total",
-  );
-  const categoryList = requiredElement<HTMLElement>(
-    "#analytics-category-list",
-  );
-  const categoryEmpty = requiredElement<HTMLElement>(
-    "#analytics-category-empty",
-  );
-  const classificationList = requiredElement<HTMLElement>(
-    "#analytics-classification-list",
-  );
-  const classificationEmpty = requiredElement<HTMLElement>(
-    "#analytics-classification-empty",
-  );
-  const comparisonList = requiredElement<HTMLElement>(
-    "#analytics-comparison",
-  );
-  const comparisonEmpty = requiredElement<HTMLElement>(
-    "#analytics-comparison-empty",
-  );
-  const fixedIncome = requiredElement<HTMLElement>(
-    "#analytics-fixed-income",
-  );
-  const fixedExpense = requiredElement<HTMLElement>(
-    "#analytics-fixed-expense",
-  );
+  const trendCaption = requiredElement<HTMLElement>("#analytics-trend-caption",);
+  const monthlyChart = requiredElement<SVGSVGElement>("#analytics-month-chart",);
+  const monthlyChartEmpty = requiredElement<HTMLElement>("#analytics-month-chart-empty",);
+  const categoryTotal = requiredElement<HTMLElement>("#analytics-category-total",);
+  const categoryList = requiredElement<HTMLElement>("#analytics-category-list",);
+  const categoryWidget = requiredElement<HTMLElement>("#analytics-category-widget",);
+  const categoryExpand = requiredElement<HTMLButtonElement>("#analytics-category-expand",);
+  const categoryEmpty = requiredElement<HTMLElement>("#analytics-category-empty",);
+  const categoryEyebrow = requiredElement<HTMLElement>("#analytics-category-eyebrow",);
+  const classificationEyebrow = requiredElement<HTMLElement>("#analytics-classification-eyebrow",);
+  const comparisonEyebrow = requiredElement<HTMLElement>("#analytics-comparison-eyebrow",);
+  const classificationList = requiredElement<HTMLElement>("#analytics-classification-list",);
+  const classificationWidget = requiredElement<HTMLElement>("#analytics-classification-widget",);
+  const classificationExpand = requiredElement<HTMLButtonElement>("#analytics-classification-expand",);
+  const classificationEmpty = requiredElement<HTMLElement>("#analytics-classification-empty",);
+  const comparisonList = requiredElement<HTMLElement>("#analytics-comparison",);
+  const comparisonEmpty = requiredElement<HTMLElement>("#analytics-comparison-empty",);
+  const fixedIncome = requiredElement<HTMLElement>("#analytics-fixed-income");
+  const fixedExpense = requiredElement<HTMLElement>("#analytics-fixed-expense");
   const fixedNet = requiredElement<HTMLElement>("#analytics-fixed-net");
-  const pendingDetailExpenseTotal = requiredElement<HTMLElement>(
-    "#analytics-pending-detail-expense-total",
-  );
-  const pendingDetailIncomeTotal = requiredElement<HTMLElement>(
-    "#analytics-pending-detail-income-total",
-  );
-  const pendingList = requiredElement<HTMLElement>(
-    "#analytics-pending-list",
-  );
-  const pendingEmpty = requiredElement<HTMLElement>(
-    "#analytics-pending-empty",
-  );
-  const insightsList = requiredElement<HTMLUListElement>(
-    "#analytics-insights-list",
-  );
+  const pendingDetailExpenseTotal = requiredElement<HTMLElement>("#analytics-pending-detail-expense-total",);
+  const pendingDetailIncomeTotal = requiredElement<HTMLElement>("#analytics-pending-detail-income-total",);
+  const pendingList = requiredElement<HTMLElement>("#analytics-pending-list");
+  const pendingEmpty = requiredElement<HTMLElement>("#analytics-pending-empty");
+  const insightsList = requiredElement<HTMLUListElement>("#analytics-insights-list",);
+
+  // Month selector inserted dynamically without requiring index.html edits.
+  const monthToolbar = document.createElement("div");
+  monthToolbar.className = "analytics-month-toolbar";
+  monthToolbar.hidden = true;
+
+  const monthPicker = document.createElement("div");
+  monthPicker.className = "analytics-month-picker";
+
+  const monthLabel = document.createElement("label");
+  monthLabel.className = "analytics-month-label";
+  monthLabel.htmlFor = "analytics-month-select";
+  monthLabel.textContent = "Mês analisado";
+
+  const monthSelect = document.createElement("select");
+  monthSelect.id = "analytics-month-select";
+  monthSelect.className = "analytics-month-select";
+  monthPicker.append(monthLabel, monthSelect);
+
+  const monthMeta = document.createElement("p");
+  monthMeta.className = "analytics-month-meta";
+  monthMeta.hidden = true;
+
+  monthToolbar.append(monthPicker, monthMeta);
+
+  const summaryGrid = incomeTotal.closest(".analytics-summary-grid");
+  const pageIntro = summaryGrid
+    ?.closest(".app-page")
+    ?.querySelector<HTMLElement>(".page-intro");
+  if (pageIntro) {
+    pageIntro.classList.add("analytics-page-intro");
+    const introControls = pageIntro.querySelector<HTMLElement>(".intro-controls");
+    (introControls ?? pageIntro).append(monthToolbar);
+  } else if (summaryGrid) {
+    summaryGrid.before(monthToolbar);
+  } else {
+    errorMessage.after(monthToolbar);
+  }
 
   let entries: FinancialEntry[] = [];
   let entriesAvailable = true;
   let monthsToShow = 6;
+  let selectedMonthKey: string | null = null;
+  let renderedMonthSignature = "";
+  let categoriesExpanded = false;
+  let classificationExpanded = false;
+  const widgetResizeAnimations = new WeakMap<HTMLElement, Animation>();
+
+  function animateWidgetResize(
+    widget: HTMLElement,
+    update: () => void,
+  ): void {
+    widgetResizeAnimations.get(widget)?.cancel();
+    widgetResizeAnimations.delete(widget);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      update();
+      return;
+    }
+
+    const startingHeight = widget.getBoundingClientRect().height;
+    update();
+    const endingHeight = widget.getBoundingClientRect().height;
+    if (Math.abs(endingHeight - startingHeight) < 1) {
+      return;
+    }
+
+    const animation = widget.animate(
+      [
+        { height: `${startingHeight}px`, overflow: "hidden" },
+        { height: `${endingHeight}px`, overflow: "hidden" },
+      ],
+      {
+        duration: 260,
+        easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
+      },
+    );
+    widgetResizeAnimations.set(widget, animation);
+    animation.addEventListener(
+      "finish",
+      () => {
+        if (widgetResizeAnimations.get(widget) === animation) {
+          widgetResizeAnimations.delete(widget);
+        }
+      },
+      { once: true },
+    );
+  }
 
   function currentTemplates(): FixedEntryTemplate[] {
     return [
@@ -157,10 +245,106 @@ export function initializeAnalyticsPage(
     ];
   }
 
+  function currentActiveContext(today: LocalDate): ActivePeriodContext {
+    const availableMonths = entriesAvailable
+      ? listAnalyticsMonths(entries, today, 1)
+      : [];
+    const currentMonthKey = today.slice(0, 7);
+    const matchingSelection = selectedMonthKey
+      ? availableMonths.find((item) => item.month === selectedMonthKey)
+      : undefined;
+    const selectedOption =
+      matchingSelection ??
+      availableMonths.find((item) => item.month === currentMonthKey) ??
+      availableMonths.at(-1) ??
+      null;
+
+    selectedMonthKey = selectedOption?.month ?? null;
+
+    if (selectedOption) {
+      return {
+        availableMonths,
+        selectedOption,
+        range: selectedOption.range,
+        referenceDate: selectedOption.referenceDate,
+        isCurrent: selectedOption.isCurrent,
+        periodCaption: selectedOption.isCurrent
+          ? dashboardPeriodRange("month", today).label
+          : `${selectedOption.shortLabel} · mês completo`,
+      };
+    }
+
+    const fallbackRange = dashboardPeriodRange("month", today);
+    return {
+      availableMonths,
+      selectedOption: null,
+      range: fallbackRange,
+      referenceDate: today,
+      isCurrent: true,
+      periodCaption: fallbackRange.label,
+    };
+  }
+
+  function syncMonthSelect(context: ActivePeriodContext): void {
+    if (
+      !entriesAvailable ||
+      context.availableMonths.length === 0 ||
+      !context.selectedOption
+    ) {
+      renderedMonthSignature = "";
+      monthToolbar.hidden = true;
+      monthSelect.replaceChildren();
+      monthSelect.disabled = true;
+      monthMeta.hidden = true;
+      return;
+    }
+
+    const signature = context.availableMonths
+      .map(
+        (item) => `${item.month}:${item.isCurrent ? 1 : 0}:${item.settledCount}`,
+      )
+      .join("|");
+
+    if (signature !== renderedMonthSignature) {
+      renderedMonthSignature = signature;
+      monthSelect.replaceChildren(
+        ...context.availableMonths.map((item) => {
+          const option = document.createElement("option");
+          option.value = item.month;
+          option.textContent = item.isCurrent
+            ? `${item.label} (atual)`
+            : item.label;
+          return option;
+        }),
+      );
+    }
+
+    monthToolbar.hidden = false;
+    monthSelect.value = context.selectedOption.month;
+    monthSelect.disabled = context.availableMonths.length <= 1;
+
+    const settledCount = context.selectedOption.settledCount;
+    const settledText = `${settledCount} ${settledCount === 1 ? "realizado" : "realizados"}`;
+    if (context.availableMonths.length <= 1) {
+      monthMeta.textContent =
+        "Outros meses aparecem quando houver lançamentos realizados.";
+      monthMeta.classList.remove("is-historical");
+      monthMeta.hidden = false;
+    } else if (!context.selectedOption.isCurrent) {
+      monthMeta.textContent = `Mês completo · ${settledText}`;
+      monthMeta.classList.add("is-historical");
+      monthMeta.hidden = false;
+    } else {
+      monthMeta.textContent = `Parcial · ${settledText}`;
+      monthMeta.classList.remove("is-historical");
+      monthMeta.hidden = false;
+    }
+  }
+
   function refreshData(): void {
     const errors: string[] = [];
     try {
-      entries = loadTransactions(window.localStorage);
+      entries = loadTransactions(storage);
       entriesAvailable = true;
     } catch (error) {
       entries = [];
@@ -178,14 +362,18 @@ export function initializeAnalyticsPage(
     }
     errorMessage.textContent = errors.join(" ");
     errorMessage.hidden = errors.length === 0;
-    renderAnalytics();
+    renderAnalytics(false);
   }
 
-  function renderAnalytics(): void {
+  function renderAnalytics(animateChart = false): void {
     const today = localToday();
-    const range = dashboardPeriodRange("month", today);
+    const context = currentActiveContext(today);
+    syncMonthSelect(context);
+
     const monthEntries = entries.filter(
-      (entry) => entry.date >= range.startOn && entry.date <= range.endOn,
+      (entry) =>
+        entry.date >= context.range.startOn &&
+        entry.date <= context.range.endOn,
     );
     const monthTotals = calculatePeriodTotals(monthEntries);
     const pendingEntries = entries.filter(
@@ -217,154 +405,209 @@ export function initializeAnalyticsPage(
         ? "Nenhum lançamento pendente"
         : `${pendingEntries.length} lançamento${pendingEntries.length === 1 ? "" : "s"} pendente${pendingEntries.length === 1 ? "" : "s"}`
       : "Dados indisponíveis";
-    incomePeriod.textContent = range.label;
-    expensePeriod.textContent = range.label;
+    incomePeriod.textContent = context.periodCaption;
+    expensePeriod.textContent = context.periodCaption;
+    summaryGrid?.setAttribute(
+      "aria-label",
+      context.isCurrent || !context.selectedOption
+        ? "Resumo deste mês"
+        : `Resumo de ${context.selectedOption.label.toLocaleLowerCase("pt-BR")}`,
+    );
 
-    renderMonthlyChart(today);
-    renderCategories(range);
-    renderClassification(range);
-    renderComparison(today);
+    renderMonthlyChart(today, context, animateChart);
+    renderCategories(context);
+    renderClassification(context);
+    renderComparison(context);
     renderExpectedFixedTotals(today);
     renderPendingItems();
-    renderInsights(today);
+    renderInsights(context);
   }
 
-  function renderMonthlyChart(today: LocalDate): void {
+  function renderMonthlyChart(
+    today: LocalDate,
+    context: ActivePeriodContext,
+    animate: boolean,
+  ): void {
     const flows = monthlyFinancialFlow(entries, today, monthsToShow);
-    const largest = Math.max(
-      0,
-      ...flows.flatMap((flow) => [
-        flow.incomeCents,
-        flow.expenseCents,
-        Math.abs(flow.netCents),
-      ]),
-    );
     const hasMovements = flows.some(
       (flow) =>
         flow.incomeCents > 0 ||
         flow.expenseCents > 0 ||
         flow.netCents !== 0,
     );
-    trendCaption.textContent =
-      "Barras comparam valores recebidos e pagos; o saldo líquido aparece em cada mês. Valores pendentes não entram.";
-    monthlyChart.replaceChildren(
-      ...flows.map((flow) => {
-        const month = document.createElement("article");
-        month.className = "analytics-month";
-        month.setAttribute(
-          "aria-label",
-          `${flow.label}${flow.isPartial ? ", período parcial" : ""}: recebidos ${formatMoney(flow.incomeCents)}, pagos ${formatMoney(flow.expenseCents)}, saldo ${formatMoney(flow.netCents)}`,
-        );
-        const monthLabel = document.createElement("h3");
-        monthLabel.textContent = flow.label;
-        const bars = document.createElement("div");
-        bars.className = "analytics-month-bars";
-        const barData = [
-          ["income", "Entrada", flow.incomeCents],
-          ["expense", "Saída", flow.expenseCents],
-          [
-            flow.netCents < 0 ? "net negative" : "net",
-            "Líquido",
-            moneyFromCents(Math.abs(flow.netCents)),
-          ],
-        ] as const;
-        for (const [barClass, label, amount] of barData) {
-          const track = document.createElement("span");
-          track.className = "analytics-bar-track";
-          const bar = document.createElement("span");
-          bar.className = `analytics-bar ${barClass}`;
-          bar.title = `${label}: ${formatMoney(amount)}`;
-          bar.style.height =
-            largest > 0
-              ? `${Math.max((amount / largest) * 100, amount > 0 ? 2 : 0)}%`
-              : "0%";
-          track.append(bar);
-          bars.append(track);
-        }
-        const netLabel = document.createElement("p");
-        netLabel.className = `analytics-month-net ${flow.netCents < 0 ? "negative" : ""}`;
-        netLabel.textContent = formatMoney(flow.netCents);
-        const partial = document.createElement("small");
-        partial.textContent = flow.isPartial ? "Parcial" : "Fechado";
-        month.append(monthLabel, bars, netLabel, partial);
-        return month;
-      }),
+    const currentFlow = flows.at(-1);
+    const foundIndex = context.selectedOption
+      ? flows.findIndex(
+          (flow) => flow.month.slice(0, 7) === context.selectedOption!.month,
+        )
+      : -1;
+    const selectedIndex = foundIndex >= 0 ? foundIndex : undefined;
+
+    const captionParts: string[] = [];
+    if (currentFlow?.isPartial) {
+      captionParts.push("O mês atual está parcial.");
+    }
+    if (context.selectedOption !== null && selectedIndex === undefined) {
+      captionParts.push(
+        `O mês selecionado (${context.selectedOption.shortLabel}) está fora da janela de ${monthsToShow} meses.`,
+      );
+    }
+    captionParts.push("Lançamentos pendentes não entram.");
+    trendCaption.textContent = `Linhas com pontos mostram entradas, saídas e saldo líquido. ${captionParts.join(" ")}`;
+
+    renderPointLineChart(
+      monthlyChart,
+      flows.map((flow) => chartMonthLabel(flow.month)),
+      [
+        {
+          id: "income",
+          label: "Entradas",
+          values: flows.map((flow) => flow.incomeCents),
+        },
+        {
+          id: "expense",
+          label: "Saídas",
+          values: flows.map((flow) => flow.expenseCents),
+        },
+        {
+          id: "net",
+          label: "Fluxo líquido",
+          values: flows.map((flow) => flow.netCents),
+        },
+      ],
+      (value) => formatMoney(moneyFromCents(value)),
+      { animate, selectedIndex },
     );
-    monthlyChart.hidden = !hasMovements;
+    monthlyChart.toggleAttribute("hidden", !hasMovements);
     monthlyChartEmpty.hidden = hasMovements || !entriesAvailable;
   }
 
-  function renderCategories(range: ReturnType<typeof dashboardPeriodRange>): void {
-    const categories = expensesByCategory(entries, range);
+  function renderCategories(context: ActivePeriodContext): void {
+    const monthLabelText = context.selectedOption?.label;
+    categoryEyebrow.textContent =
+      context.isCurrent || !monthLabelText
+        ? "Saídas pagas neste mês"
+        : `Saídas pagas · ${monthLabelText}`;
+    categoryEmpty.textContent =
+      context.isCurrent || !monthLabelText
+        ? "Nenhuma saída paga neste mês."
+        : `Nenhuma saída paga em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`;
+
+    const categories = expensesByCategory(entries, context.range);
     const total = categories.reduce(
       (sum, category) => addMoney(sum, category.amountCents),
       moneyFromCents(0),
     );
     categoryTotal.textContent = formatMoney(total);
+    if (categories.length <= 3) {
+      categoriesExpanded = false;
+    }
     categoryList.replaceChildren(
-      ...categories.map((category) => {
-        const item = document.createElement("li");
-        const heading = document.createElement("div");
-        heading.className = "analytics-category-heading";
-        const label = document.createElement("span");
-        label.textContent = category.label;
-        const amount = document.createElement("strong");
-        amount.textContent = formatMoney(category.amountCents);
-        heading.append(label, amount);
-        const track = document.createElement("span");
-        track.className = "analytics-progress-track";
-        const progress = document.createElement("span");
-        progress.className = "analytics-progress expense-progress";
-        progress.style.width = `${category.percentage}%`;
-        track.append(progress);
-        const percent = document.createElement("small");
-        percent.textContent = `${category.percentage}% do total`;
-        item.append(heading, track, percent);
-        return item;
-      }),
+      ...categories
+        .slice(0, categoriesExpanded ? categories.length : 3)
+        .map((category) => {
+          const item = document.createElement("li");
+          const heading = document.createElement("div");
+          heading.className = "analytics-category-heading";
+          const label = document.createElement("span");
+          label.textContent = category.label;
+          const amount = document.createElement("strong");
+          amount.textContent = formatMoney(category.amountCents);
+          heading.append(label, amount);
+          const track = document.createElement("span");
+          track.className = "analytics-progress-track";
+          const progress = document.createElement("span");
+          progress.className = "analytics-progress expense-progress";
+          progress.style.width = `${category.percentage}%`;
+          track.append(progress);
+          const percent = document.createElement("small");
+          percent.textContent = `${category.percentage}% do total`;
+          item.append(heading, track, percent);
+          return item;
+        }),
     );
     const hasExpenses = categories.length > 0;
     categoryList.hidden = !hasExpenses;
+    categoryExpand.hidden = categories.length <= 3 || !entriesAvailable;
+    categoryExpand.textContent = categoriesExpanded
+      ? "Mostrar menos"
+      : "Ver todas as categorias";
+    categoryExpand.setAttribute("aria-expanded", String(categoriesExpanded));
     categoryEmpty.hidden = hasExpenses || !entriesAvailable;
   }
 
-  function renderClassification(
-    range: ReturnType<typeof dashboardPeriodRange>,
-  ): void {
-    const flows = classificationFlows(entries, range);
-    const hasMovements = flows.some((flow) => flow.amountCents > 0);
+  function renderClassification(context: ActivePeriodContext): void {
+    const monthLabelText = context.selectedOption?.label;
+    classificationEyebrow.textContent =
+      context.isCurrent || !monthLabelText
+        ? "Movimentações realizadas neste mês"
+        : `Movimentações realizadas · ${monthLabelText}`;
+    classificationEmpty.textContent =
+      context.isCurrent || !monthLabelText
+        ? "Nenhuma movimentação realizada neste mês."
+        : `Nenhuma movimentação realizada em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`;
+
+    const flows = classificationFlows(entries, context.range)
+      .filter((flow) => flow.amountCents > 0)
+      .sort((first, second) => second.amountCents - first.amountCents);
+    if (flows.length <= 3) {
+      classificationExpanded = false;
+    }
     classificationList.replaceChildren(
-      ...flows.map((flow) => {
-        const item = document.createElement("div");
-        item.className = "analytics-classification-row";
-        const label = document.createElement("div");
-        label.className = "analytics-category-heading";
-        const name = document.createElement("span");
-        name.textContent = `${flow.direction === "income" ? "Ganho" : "Gasto"} ${flow.classification === "fixed" ? "fixo" : "dinâmico"}`;
-        const amount = document.createElement("strong");
-        amount.textContent = formatMoney(flow.amountCents);
-        label.append(name, amount);
-        const track = document.createElement("span");
-        track.className = "analytics-progress-track";
-        const progress = document.createElement("span");
-        progress.className = `analytics-progress ${flow.direction === "income" ? "income-progress" : "expense-progress"}`;
-        progress.style.width = `${flow.percentage}%`;
-        track.append(progress);
-        const percent = document.createElement("small");
-        percent.textContent = `${flow.percentage}% dos ${flow.direction === "income" ? "ganhos" : "gastos"}`;
-        item.append(label, track, percent);
-        return item;
-      }),
+      ...flows
+        .slice(0, classificationExpanded ? flows.length : 3)
+        .map((flow) => {
+          const item = document.createElement("div");
+          item.className = "analytics-classification-row";
+          const label = document.createElement("div");
+          label.className = "analytics-category-heading";
+          const name = document.createElement("span");
+          name.textContent = `${flow.direction === "income" ? "Ganho" : "Gasto"} ${flow.classification === "fixed" ? "fixo" : "dinâmico"}`;
+          const amount = document.createElement("strong");
+          amount.textContent = formatMoney(flow.amountCents);
+          label.append(name, amount);
+          const track = document.createElement("span");
+          track.className = "analytics-progress-track";
+          const progress = document.createElement("span");
+          progress.className = `analytics-progress ${flow.direction === "income" ? "income-progress" : "expense-progress"}`;
+          progress.style.width = `${flow.percentage}%`;
+          track.append(progress);
+          const percent = document.createElement("small");
+          percent.textContent = `${flow.percentage}% dos ${flow.direction === "income" ? "ganhos" : "gastos"}`;
+          item.append(label, track, percent);
+          return item;
+        }),
     );
+    const hasMovements = flows.length > 0;
     classificationList.hidden = !hasMovements;
+    classificationExpand.hidden = flows.length <= 3 || !entriesAvailable;
+    classificationExpand.textContent = classificationExpanded
+      ? "Mostrar menos"
+      : "Ver todos os tipos";
+    classificationExpand.setAttribute(
+      "aria-expanded",
+      String(classificationExpanded),
+    );
     classificationEmpty.hidden = hasMovements || !entriesAvailable;
   }
 
-  function renderComparison(today: LocalDate): void {
-    const comparison = compareWithPreviousMonth(entries, today);
+  function renderComparison(context: ActivePeriodContext): void {
+    const comparison = compareWithPreviousMonth(
+      entries,
+      context.referenceDate,
+      !context.isCurrent,
+    );
     const canCompare =
-      comparison.hasCurrentData && comparison.hasPreviousData && entriesAvailable;
+      comparison.hasCurrentData &&
+      comparison.hasPreviousData &&
+      entriesAvailable;
+    comparisonEyebrow.textContent = context.isCurrent
+      ? "Mesmo intervalo do mês anterior"
+      : canCompare
+        ? `Mês completo vs. ${comparison.previousRange.label}`
+        : "Mês completo comparado ao mês anterior";
     comparisonList.replaceChildren();
+
     if (!canCompare) {
       comparisonList.hidden = true;
       comparisonEmpty.hidden = !entriesAvailable;
@@ -375,16 +618,17 @@ export function initializeAnalyticsPage(
 
     const heading = document.createElement("div");
     heading.className = "analytics-comparison-heading";
+    const metricLabel = document.createElement("span");
+    metricLabel.textContent = "Indicador";
     const currentLabel = document.createElement("strong");
     currentLabel.textContent = comparison.currentRange.label;
     const previousLabel = document.createElement("strong");
     previousLabel.textContent = comparison.previousRange.label;
-    heading.append(
-      document.createElement("span"),
-      currentLabel,
-      previousLabel,
-      document.createElement("span"),
-    );
+    const variationLabel = document.createElement("span");
+    variationLabel.textContent = "Variação";
+    heading.append(metricLabel, currentLabel, previousLabel, variationLabel);
+    comparisonList.append(heading);
+
     const rows = [
       {
         label: "Entradas recebidas",
@@ -497,12 +741,17 @@ export function initializeAnalyticsPage(
     pendingEmpty.hidden = pendingEntries.length > 0 || !entriesAvailable;
   }
 
-  function renderInsights(today: LocalDate): void {
-    const insights = financialInsights(entries, today);
+  function renderInsights(context: ActivePeriodContext): void {
+    const insights = financialInsights(
+      entries,
+      context.referenceDate,
+      !context.isCurrent,
+    );
     insightsList.replaceChildren();
     if (!entriesAvailable) {
       const item = document.createElement("li");
-      item.textContent = "As observações estão indisponíveis porque os lançamentos não puderam ser carregados.";
+      item.textContent =
+        "As observações estão indisponíveis porque os lançamentos não puderam ser carregados.";
       insightsList.append(item);
       return;
     }
@@ -511,7 +760,9 @@ export function initializeAnalyticsPage(
       item.textContent =
         entries.length === 0
           ? "Registre entradas e saídas para começar a acompanhar seus padrões."
-          : "Ainda não há dados realizados em períodos comparáveis. As observações aparecem quando houver histórico suficiente.";
+          : context.isCurrent
+            ? "Ainda não há dados realizados em períodos comparáveis. As observações aparecem quando houver histórico suficiente."
+            : "Não há dados realizados no mês anterior para gerar observações comparativas.";
       insightsList.append(item);
       return;
     }
@@ -527,20 +778,44 @@ export function initializeAnalyticsPage(
     }
   }
 
+  monthSelect.addEventListener("change", () => {
+    const nextMonth = monthSelect.value;
+    if (!nextMonth || nextMonth === selectedMonthKey) {
+      return;
+    }
+    selectedMonthKey = nextMonth;
+    renderAnalytics(false);
+  });
+
+  categoryExpand.addEventListener("click", () => {
+    animateWidgetResize(categoryWidget, () => {
+      categoriesExpanded = !categoriesExpanded;
+      renderCategories(currentActiveContext(localToday()));
+    });
+  });
+
+  classificationExpand.addEventListener("click", () => {
+    animateWidgetResize(classificationWidget, () => {
+      classificationExpanded = !classificationExpanded;
+      renderClassification(currentActiveContext(localToday()));
+    });
+  });
+
   for (const button of rangeButtons) {
     button.addEventListener("click", () => {
       const value = Number(button.dataset.analyticsMonths);
       if (value !== 6 && value !== 12) {
         throw new Error("O período escolhido para as análises é inválido.");
       }
+      if (value === monthsToShow) {
+        return;
+      }
       monthsToShow = value;
       for (const candidate of rangeButtons) {
-        candidate.setAttribute(
-          "aria-pressed",
-          String(candidate === button),
-        );
+        candidate.setAttribute("aria-pressed", String(candidate === button));
       }
-      renderMonthlyChart(localToday());
+      const today = localToday();
+      renderMonthlyChart(today, currentActiveContext(today), true);
     });
   }
 

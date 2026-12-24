@@ -53,7 +53,9 @@ function isSchedule(value: unknown): value is RecurrenceSchedule {
   );
 }
 
-function isFixedEntryTemplate(value: unknown): value is FixedEntryTemplate {
+export function isFixedEntryTemplate(
+  value: unknown,
+): value is FixedEntryTemplate {
   if (!isRecord(value)) {
     return false;
   }

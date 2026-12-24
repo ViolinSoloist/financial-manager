@@ -12,6 +12,86 @@ export interface TransactionFilters {
   readonly status: TransactionStatus | "all";
   readonly categoryId: string | "all";
   readonly search: string;
+  readonly month?: string;
+}
+
+export interface TransactionMonthSummary {
+  readonly month: string;
+  readonly count: number;
+}
+
+const monthKeyPattern = /^\d{4}-\d{2}$/;
+
+export function transactionMonthKey(date: string): string | null {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date);
+  const year = match?.[1];
+  const month = match?.[2];
+  if (!year || !month) {
+    return null;
+  }
+
+  const monthNumber = Number(month);
+  if (monthNumber < 1 || monthNumber > 12) {
+    return null;
+  }
+
+  return `${year}-${month}`;
+}
+
+export function listTransactionMonths(
+  entries: readonly FinancialEntry[],
+): TransactionMonthSummary[] {
+  const counts = new Map<string, number>();
+
+  for (const entry of entries) {
+    const month = transactionMonthKey(entry.date);
+    if (!month) {
+      continue;
+    }
+    counts.set(month, (counts.get(month) ?? 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .sort(([first], [second]) => first.localeCompare(second))
+    .map(([month, count]) => ({ month, count }));
+}
+
+function monthIndex(monthKey: string): number {
+  const year = Number(monthKey.slice(0, 4));
+  const month = Number(monthKey.slice(5, 7));
+  return year * 12 + (month - 1);
+}
+
+export function resolveTransactionMonth(
+  availableMonths: readonly string[],
+  preferredMonth: string,
+): string | null {
+  const firstMonth = availableMonths[0];
+  if (!firstMonth) {
+    return null;
+  }
+
+  if (availableMonths.includes(preferredMonth)) {
+    return preferredMonth;
+  }
+
+  if (!monthKeyPattern.test(preferredMonth)) {
+    return availableMonths[availableMonths.length - 1] ?? firstMonth;
+  }
+
+  const targetIndex = monthIndex(preferredMonth);
+  let closest = firstMonth;
+  let smallestDistance = Math.abs(monthIndex(firstMonth) - targetIndex);
+
+  for (const candidate of availableMonths.slice(1)) {
+    const distance = Math.abs(monthIndex(candidate) - targetIndex);
+    if (distance < smallestDistance) {
+      closest = candidate;
+      smallestDistance = distance;
+    }
+  }
+
+  return closest;
 }
 
 export function filterTransactions(
@@ -22,6 +102,12 @@ export function filterTransactions(
 
   return entries
     .filter((entry) => {
+      if (
+        filters.month &&
+        transactionMonthKey(entry.date) !== filters.month
+      ) {
+        return false;
+      }
       if (filters.direction !== "all" && entry.direction !== filters.direction) {
         return false;
       }

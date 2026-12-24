@@ -4,7 +4,10 @@ import {
   monthlyEquivalentCents,
   recurrenceLabel,
 } from "./domain/fixed-template-schedule";
-import { notifyFinancialDataChanged } from "./financial-data-events";
+import {
+  financialDataChangedEvent,
+  notifyFinancialDataChanged,
+} from "./financial-data-events";
 import { formatMoney, moneyFromCents, parseBrlMoney } from "./domain/money";
 import type {
   FixedEntryTemplate,
@@ -17,6 +20,7 @@ import {
   loadFixedTemplates,
   saveFixedTemplates,
 } from "./storage/fixed-template-repository";
+import type { KeyValueStorage } from "./storage/transaction-repository";
 
 export interface FixedTemplateCatalog {
   getTemplates(direction: TransactionDirection): readonly FixedEntryTemplate[];
@@ -120,7 +124,9 @@ function isRecurringTemplate(
   );
 }
 
-export function initializeFixedTemplatesPage(): FixedTemplateCatalog {
+export function initializeFixedTemplatesPage(
+  storage: KeyValueStorage = window.localStorage,
+): FixedTemplateCatalog {
   const dialog = requiredElement<HTMLDialogElement>("#fixed-template-dialog");
   const form = requiredElement<HTMLFormElement>("#fixed-template-form");
   const dialogTitle = requiredElement<HTMLElement>(
@@ -450,12 +456,25 @@ export function initializeFixedTemplatesPage(): FixedTemplateCatalog {
     expectedProfit.classList.toggle("negative", incomeCents < expenseCents);
   }
 
+  function refreshTemplates(): void {
+    try {
+      templates = loadFixedTemplates(storage);
+      clearStorageError();
+      renderTemplates();
+      for (const listener of listeners) {
+        listener();
+      }
+    } catch (error) {
+      setStorageError(error, true);
+    }
+  }
+
   function commit(
     nextTemplates: FixedEntryTemplate[],
     successMessage: string,
   ): boolean {
     try {
-      saveFixedTemplates(nextTemplates, window.localStorage);
+      saveFixedTemplates(nextTemplates, storage);
     } catch (error) {
       setStorageError(error, error instanceof DOMException);
       return false;
@@ -666,7 +685,7 @@ export function initializeFixedTemplatesPage(): FixedTemplateCatalog {
   }
 
   try {
-    templates = loadFixedTemplates(window.localStorage);
+    templates = loadFixedTemplates(storage);
   } catch (error) {
     setStorageError(error, true);
   }
@@ -719,6 +738,7 @@ export function initializeFixedTemplatesPage(): FixedTemplateCatalog {
 
   renderTemplates();
   updateConditionalFields();
+  window.addEventListener(financialDataChangedEvent, refreshTemplates);
 
   return {
     getTemplates: (direction) =>

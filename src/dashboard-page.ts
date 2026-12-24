@@ -1,6 +1,7 @@
 import { categoryName } from "./domain/categories";
 import { calculatePeriodTotals } from "./domain/calculations";
 import { formatDueCountdown } from "./domain/dates";
+import { summarizeInvestments } from "./domain/investments";
 import {
   expensesByCategory,
   monthlyFinancialFlow,
@@ -17,10 +18,17 @@ import {
 import type { DashboardPeriod } from "./dashboard-periods";
 import { financialDataChangedEvent } from "./financial-data-events";
 import type { FixedTemplateCatalog } from "./fixed-templates-page";
+import { renderPointLineChart } from "./point-line-chart";
 import {
   TransactionStorageError,
   loadTransactions,
 } from "./storage/transaction-repository";
+import {
+  InvestmentStorageError,
+  investmentStorageKey,
+  loadInvestments,
+} from "./storage/investment-repository";
+import type { KeyValueStorage } from "./storage/transaction-repository";
 
 const chartColors = [
   "#1D5A96",
@@ -86,6 +94,7 @@ function fixedTemplateFor(
 
 export function initializeDashboardPage(
   fixedTemplateCatalog: FixedTemplateCatalog,
+  storage: KeyValueStorage = window.localStorage,
 ): void {
   const periodButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-period-toggle]"),
@@ -94,7 +103,7 @@ export function initializeDashboardPage(
   const flowRange = requiredElement<HTMLElement>("#dashboard-flow-range");
   const flowCard = requiredElement<HTMLElement>(".flow-card");
   const spendingCard = requiredElement<HTMLElement>(".spending-card");
-  const flowChart = requiredElement<HTMLElement>("#dashboard-flow-chart");
+  const flowChart = requiredElement<SVGSVGElement>("#dashboard-flow-chart");
   const flowEmpty = requiredElement<HTMLElement>("#dashboard-flow-empty");
   const spendingRange = requiredElement<HTMLElement>(
     "#dashboard-spending-range",
@@ -140,8 +149,17 @@ export function initializeDashboardPage(
   const insightFoot = requiredElement<HTMLElement>(
     "#dashboard-insight-foot",
   );
+  const investmentReturn = requiredElement<HTMLElement>(
+    "#dashboard-investment-return",
+  );
+  const investmentNote = requiredElement<HTMLElement>(
+    "#dashboard-investment-note",
+  );
 
   let entries: FinancialEntry[] = [];
+  let investmentCount = 0;
+  let investmentReturnCents = moneyFromCents(0);
+  let investmentsAvailable = true;
   let entriesAvailable = true;
   let selectedPeriod: DashboardPeriod = "month";
 
@@ -155,7 +173,7 @@ export function initializeDashboardPage(
   function refreshData(): void {
     const messages: string[] = [];
     try {
-      entries = loadTransactions(window.localStorage);
+      entries = loadTransactions(storage);
       entriesAvailable = true;
     } catch (error) {
       entries = [];
@@ -173,6 +191,29 @@ export function initializeDashboardPage(
     if (!fixedTemplateCatalog.isAvailable()) {
       messages.push("Não foi possível carregar os compromissos fixos.");
     }
+    try {
+      const assets = loadInvestments(storage);
+      investmentsAvailable = true;
+      investmentCount = assets.filter(
+        (asset) => asset.kind === "investment",
+      ).length;
+      investmentReturnCents =
+        summarizeInvestments(assets).investmentEarningsCents;
+    } catch (error) {
+      if (error instanceof InvestmentStorageError) {
+        messages.push(error.message);
+        investmentCount = 0;
+        investmentsAvailable = false;
+      } else if (error instanceof DOMException) {
+        messages.push(
+          "Não foi possível acessar os rendimentos dos investimentos.",
+        );
+        investmentCount = 0;
+        investmentsAvailable = false;
+      } else {
+        throw error;
+      }
+    }
     dataError.textContent = messages.join(" ");
     dataError.hidden = messages.length === 0;
 
@@ -182,6 +223,22 @@ export function initializeDashboardPage(
     renderCategoryDistribution();
     renderRecentEntries();
     renderInsight();
+    renderInvestmentReturn();
+  }
+
+  function renderInvestmentReturn(): void {
+    investmentReturn.textContent =
+      !investmentsAvailable
+        ? "—"
+        : investmentCount > 0
+          ? formatMoney(investmentReturnCents)
+          : "—";
+    investmentNote.textContent =
+      !investmentsAvailable
+        ? "Dados de investimento indisponíveis."
+        : investmentCount > 0
+          ? "Rendimento acumulado informado nos saldos."
+          : "Sem dados de investimento registrados.";
   }
 
   function renderDashboardPeriod(): void {
@@ -218,7 +275,7 @@ export function initializeDashboardPage(
       label.textContent = periodLabel;
       button.setAttribute(
         "aria-label",
-        `${metric === "income" ? "Entradas recebidas" : "Saídas pagas"}: ${entriesAvailable ? formatMoney(realized) : "indisponível"}. ${periodLabel}.`,
+        `${metric === "income" ? "Entradas realizadas" : "Saídas realizadas"}: ${entriesAvailable ? formatMoney(realized) : "indisponível"}. Período atual: ${periodLabel}. Ative para alternar entre dia, semana, mês e ano.`,
       );
     }
   }
@@ -295,45 +352,28 @@ export function initializeDashboardPage(
   function renderMonthlyFlow(): void {
     const today = localToday();
     const flows = monthlyFinancialFlow(entries, today, 6);
-    const largest = Math.max(
-      0,
-      ...flows.map((flow) =>
-        Math.max(flow.incomeCents, flow.expenseCents),
-      ),
-    );
     const hasMovements = flows.some(
       (flow) => flow.incomeCents > 0 || flow.expenseCents > 0,
     );
     flowRange.textContent = `Últimos 6 meses até ${formatDate(today)}`;
-    flowChart.replaceChildren(
-      ...flows.map((flow) => {
-        const month = document.createElement("div");
-        month.className = "flow-month";
-        month.setAttribute(
-          "aria-label",
-          `${flow.label}: entradas ${formatMoney(flow.incomeCents)}, saídas ${formatMoney(flow.expenseCents)}`,
-        );
-        const columns = document.createElement("div");
-        columns.className = "flow-month-bars";
-        for (const [type, amount, color] of [
-          ["income", flow.incomeCents, "income"],
-          ["expense", flow.expenseCents, "expense"],
-        ] as const) {
-          const bar = document.createElement("span");
-          bar.className = `flow-bar ${color}`;
-          bar.title = `${type === "income" ? "Entradas" : "Saídas"}: ${formatMoney(amount)}`;
-          bar.style.height =
-            largest > 0 ? `${Math.max((amount / largest) * 100, amount > 0 ? 2 : 0)}%` : "0%";
-          columns.append(bar);
-        }
-        const label = document.createElement("span");
-        label.className = "flow-month-label";
-        label.textContent = shortMonth(flow.month);
-        month.append(columns, label);
-        return month;
-      }),
+    renderPointLineChart(
+      flowChart,
+      flows.map((flow) => `${shortMonth(flow.month)}/${flow.month.slice(2, 4)}`),
+      [
+        {
+          id: "income",
+          label: "Entradas",
+          values: flows.map((flow) => flow.incomeCents),
+        },
+        {
+          id: "expense",
+          label: "Saídas",
+          values: flows.map((flow) => flow.expenseCents),
+        },
+      ],
+      (value) => formatMoney(moneyFromCents(value)),
     );
-    flowChart.hidden = !hasMovements;
+    flowChart.toggleAttribute("hidden", !hasMovements);
     flowEmpty.hidden = hasMovements || !entriesAvailable;
     flowCard.classList.toggle("is-empty", !hasMovements);
   }
@@ -384,8 +424,11 @@ export function initializeDashboardPage(
     }
     let offset = 0;
     const segments = categories.map((category, index) => {
-      const start = offset;
-      offset += category.percentage;
+      const start = Math.min(offset, 100);
+      offset =
+        index === categories.length - 1
+          ? 100
+          : Math.min(100, offset + category.percentage);
       return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
     });
     donut.style.background = `conic-gradient(${segments.join(", ")})`;
@@ -530,7 +573,8 @@ export function initializeDashboardPage(
   window.addEventListener("storage", (event) => {
     if (
       event.key === "organiza.transactions.v1" ||
-      event.key === "organiza.fixed-templates.v1"
+      event.key === "organiza.fixed-templates.v1" ||
+      event.key === investmentStorageKey
     ) {
       refreshData();
     }

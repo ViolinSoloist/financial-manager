@@ -18,6 +18,18 @@ export interface MonthlyFinancialFlow {
   readonly netCents: ReturnType<typeof moneyFromCents>;
 }
 
+export interface AnalyticsMonthOption {
+  readonly month: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly range: DateRange;
+  readonly referenceDate: LocalDate;
+  readonly isCurrent: boolean;
+  readonly settledCount: number;
+  readonly pendingCount: number;
+  readonly totalCount: number;
+}
+
 export interface CategoryExpense {
   readonly categoryId: string;
   readonly label: string;
@@ -62,10 +74,17 @@ function asLocalDate(date: Date): LocalDate {
   return date.toISOString().slice(0, 10);
 }
 
+function capitalize(value: string): string {
+  const first = value[0];
+  return first ? first.toLocaleUpperCase("pt-BR") + value.slice(1) : value;
+}
+
 function monthStart(date: LocalDate, offset: number): LocalDate {
   const parsed = utcDate(date);
   return asLocalDate(
-    new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth() + offset, 1)),
+    new Date(
+      Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth() + offset, 1),
+    ),
   );
 }
 
@@ -100,11 +119,98 @@ function monthLabel(month: LocalDate, includeYear = false): string {
     .replace(/\./g, "");
 }
 
+function monthLongLabel(month: LocalDate): string {
+  return capitalize(
+    new Intl.DateTimeFormat("pt-BR", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(utcDate(month)),
+  );
+}
+
 function totalsForRange(
   entries: readonly FinancialEntry[],
   range: DateRange,
 ): ReturnType<typeof calculatePeriodTotals> {
-  return calculatePeriodTotals(entries.filter((entry) => isInRange(entry, range)));
+  return calculatePeriodTotals(
+    entries.filter((entry) => isInRange(entry, range)),
+  );
+}
+
+export function listAnalyticsMonths(
+  entries: readonly FinancialEntry[],
+  today: LocalDate,
+  minSettledEntries = 1,
+): AnalyticsMonthOption[] {
+  if (!Number.isInteger(minSettledEntries) || minSettledEntries < 0) {
+    throw new RangeError(
+      "O mínimo de lançamentos liquidados deve ser um inteiro maior ou igual a zero.",
+    );
+  }
+
+  const currentMonthStart = monthStart(today, 0);
+  const currentMonthKey = currentMonthStart.slice(0, 7);
+  const counts = new Map<
+    string,
+    { settledCount: number; pendingCount: number; totalCount: number }
+  >();
+
+  for (const entry of entries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || entry.date > today) {
+      continue;
+    }
+    const monthNumber = Number(entry.date.slice(5, 7));
+    if (monthNumber < 1 || monthNumber > 12) {
+      continue;
+    }
+    const monthKey = entry.date.slice(0, 7);
+    if (monthKey > currentMonthKey) {
+      continue;
+    }
+
+    const bucket = counts.get(monthKey) ?? {
+      settledCount: 0,
+      pendingCount: 0,
+      totalCount: 0,
+    };
+    bucket.totalCount += 1;
+    if (entry.status === "settled") {
+      bucket.settledCount += 1;
+    } else {
+      bucket.pendingCount += 1;
+    }
+    counts.set(monthKey, bucket);
+  }
+
+  return [...counts.entries()]
+    .filter(([, bucket]) => bucket.settledCount >= minSettledEntries)
+    .sort(([first], [second]) => first.localeCompare(second))
+    .map(([monthKey, bucket]) => {
+      const start = `${monthKey}-01`;
+      const isCurrent = monthKey === currentMonthKey;
+      const end = isCurrent ? today : monthEnd(start);
+      const label = monthLongLabel(start);
+      const shortLabel = capitalize(
+        monthLabel(start, true).replace(/\s+de\s+/gi, " "),
+      );
+
+      return {
+        month: monthKey,
+        label,
+        shortLabel,
+        range: {
+          startOn: start,
+          endOn: end,
+          label: shortLabel,
+        },
+        referenceDate: end,
+        isCurrent,
+        settledCount: bucket.settledCount,
+        pendingCount: bucket.pendingCount,
+        totalCount: bucket.totalCount,
+      };
+    });
 }
 
 export function monthlyFinancialFlow(
@@ -112,7 +218,11 @@ export function monthlyFinancialFlow(
   today: LocalDate,
   numberOfMonths: number,
 ): MonthlyFinancialFlow[] {
-  if (!Number.isInteger(numberOfMonths) || numberOfMonths < 1 || numberOfMonths > 24) {
+  if (
+    !Number.isInteger(numberOfMonths) ||
+    numberOfMonths < 1 ||
+    numberOfMonths > 24
+  ) {
     throw new RangeError("O histórico deve conter entre 1 e 24 meses.");
   }
 
@@ -147,7 +257,10 @@ export function expensesByCategory(
     }
     totals.set(
       entry.categoryId,
-      addMoney(totals.get(entry.categoryId) ?? moneyFromCents(0), entry.amountCents),
+      addMoney(
+        totals.get(entry.categoryId) ?? moneyFromCents(0),
+        entry.amountCents,
+      ),
     );
   }
 
@@ -161,9 +274,7 @@ export function expensesByCategory(
       label: categoryName(categoryId) ?? "Outras saídas",
       amountCents,
       percentage:
-        overall > 0
-          ? Math.round((amountCents / overall) * 10_000) / 100
-          : 0,
+        overall > 0 ? Math.round((amountCents / overall) * 10_000) / 100 : 0,
     }))
     .sort((first, second) => second.amountCents - first.amountCents);
 }
@@ -218,32 +329,44 @@ export function classificationFlows(
 export function compareWithPreviousMonth(
   entries: readonly FinancialEntry[],
   today: LocalDate,
+  compareFullMonth = false,
 ): PeriodComparison {
   const currentMonth = monthStart(today, 0);
+  const currentEndOn = compareFullMonth ? monthEnd(currentMonth) : today;
   const currentRange: DateRange = {
     startOn: currentMonth,
-    endOn: today,
+    endOn: currentEndOn,
     label: monthLabel(currentMonth, true),
   };
   const previousMonth = monthStart(today, -1);
-  const currentDay = utcDate(today).getUTCDate();
-  const previousMonthLastDay = utcDate(monthEnd(previousMonth)).getUTCDate();
-  const previousEndOn = asLocalDate(
-    new Date(
-      Date.UTC(
-        utcDate(previousMonth).getUTCFullYear(),
-        utcDate(previousMonth).getUTCMonth(),
-        Math.min(currentDay, previousMonthLastDay),
+  const previousMonthEnd = monthEnd(previousMonth);
+  let previousEndOn = previousMonthEnd;
+
+  if (!compareFullMonth) {
+    const currentDay = utcDate(today).getUTCDate();
+    const previousMonthLastDay = utcDate(previousMonthEnd).getUTCDate();
+    previousEndOn = asLocalDate(
+      new Date(
+        Date.UTC(
+          utcDate(previousMonth).getUTCFullYear(),
+          utcDate(previousMonth).getUTCMonth(),
+          Math.min(currentDay, previousMonthLastDay),
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   const previousRange: DateRange = {
     startOn: previousMonth,
     endOn: previousEndOn,
     label: monthLabel(previousMonth, true),
   };
-  const currentEntries = entries.filter((entry) => isInRange(entry, currentRange));
-  const previousEntries = entries.filter((entry) => isInRange(entry, previousRange));
+  const currentEntries = entries.filter((entry) =>
+    isInRange(entry, currentRange),
+  );
+  const previousEntries = entries.filter((entry) =>
+    isInRange(entry, previousRange),
+  );
 
   return {
     currentRange,
@@ -258,8 +381,9 @@ export function compareWithPreviousMonth(
 export function financialInsights(
   entries: readonly FinancialEntry[],
   today: LocalDate,
+  compareFullMonth = false,
 ): FinancialInsight[] {
-  const comparison = compareWithPreviousMonth(entries, today);
+  const comparison = compareWithPreviousMonth(entries, today, compareFullMonth);
   if (!comparison.hasCurrentData || !comparison.hasPreviousData) {
     return [];
   }
@@ -273,6 +397,13 @@ export function financialInsights(
       ? Math.round((Math.abs(change) / previousExpenses) * 100)
       : null;
 
+  const currentPeriodCopy = compareFullMonth
+    ? `em ${comparison.currentRange.label}`
+    : "neste mês";
+  const previousPeriodCopy = compareFullMonth
+    ? `em ${comparison.previousRange.label}`
+    : "no mesmo intervalo do mês passado";
+
   if (change > 0) {
     insights.push({
       kind: "caution",
@@ -280,7 +411,7 @@ export function financialInsights(
         changePercent === null
           ? "Há saídas pagas neste intervalo e nenhuma no período anterior."
           : `As saídas pagas aumentaram ${changePercent}% no período comparável.`,
-      detail: `Foram ${formatMoney(currentExpenses)} neste mês, contra ${formatMoney(previousExpenses)} no mesmo intervalo do mês passado.`,
+      detail: `Foram ${formatMoney(currentExpenses)} ${currentPeriodCopy}, contra ${formatMoney(previousExpenses)} ${previousPeriodCopy}.`,
     });
   } else if (change < 0) {
     insights.push({
@@ -289,7 +420,7 @@ export function financialInsights(
         changePercent === null
           ? "As saídas pagas diminuíram em relação ao período anterior."
           : `As saídas pagas diminuíram ${changePercent}% no período comparável.`,
-      detail: `Foram ${formatMoney(currentExpenses)} neste mês, contra ${formatMoney(previousExpenses)} no mesmo intervalo do mês passado.`,
+      detail: `Foram ${formatMoney(currentExpenses)} ${currentPeriodCopy}, contra ${formatMoney(previousExpenses)} ${previousPeriodCopy}.`,
     });
   } else {
     insights.push({
@@ -301,7 +432,7 @@ export function financialInsights(
 
   const currentRange: DateRange = {
     ...comparison.currentRange,
-    label: "Mês atual",
+    label: compareFullMonth ? comparison.currentRange.label : "Mês atual",
   };
   const categories = expensesByCategory(entries, currentRange);
   const leadingCategory = categories[0];
@@ -309,14 +440,15 @@ export function financialInsights(
     insights.push({
       kind: "neutral",
       title: `${leadingCategory.label} representa ${leadingCategory.percentage}% das saídas pagas.`,
-      detail: `${formatMoney(leadingCategory.amountCents)} de ${formatMoney(currentExpenses)} neste mês.`,
+      detail: `${formatMoney(leadingCategory.amountCents)} de ${formatMoney(currentExpenses)} ${currentPeriodCopy}.`,
     });
   }
 
   if (comparison.current.netCashFlowCents < 0) {
     insights.push({
       kind: "caution",
-      title: "As saídas pagas superaram as entradas recebidas neste intervalo.",
+      title:
+        "As saídas pagas superaram as entradas recebidas neste intervalo.",
       detail: `A diferença foi de ${formatMoney(moneyFromCents(Math.abs(comparison.current.netCashFlowCents)))}.`,
     });
   }

@@ -5,10 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F4F7FB" />
     <title>Organiza — Início</title>
-    <script type="module" crossorigin src="/assets/index-D5hXPcfC.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DIDj6ZwP.css">
+    <script type="module" crossorigin src="/assets/index-BX2Y0RHC.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Ca7RlHEt.css">
   </head>
   <body>
+    <section class="auth-gate" id="auth-gate" aria-labelledby="auth-gate-title">
+      <div class="auth-gate-card">
+        <span class="brand-mark auth-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M7.5 12.5V27h17V12.5M13 27v-8h6v8"/></svg>
+        </span>
+        <p class="eyebrow">Organiza · Finanças pessoais</p>
+        <h1 id="auth-gate-title">Verificando acesso</h1>
+        <p id="auth-gate-copy">Aguarde enquanto preparamos sua conta.</p>
+        <p class="auth-gate-error" id="auth-gate-error" role="alert" hidden></p>
+        <button class="google-signin-button" id="google-sign-in" type="button" hidden>
+          Entrar com Google
+        </button>
+        <p class="auth-gate-footnote" id="auth-gate-footnote" hidden>
+          Seus dados financeiros só serão exibidos depois que você entrar na sua conta.
+        </p>
+        <section class="legacy-migration-panel" id="legacy-migration-panel" hidden aria-labelledby="legacy-migration-heading">
+          <h2 id="legacy-migration-heading">Dados encontrados neste navegador</h2>
+          <p id="legacy-migration-summary"></p>
+          <p class="transaction-storage-error" id="legacy-migration-error" role="alert" hidden></p>
+          <div class="legacy-migration-actions">
+            <button class="google-signin-button" id="legacy-migrate" type="button">Importar para minha conta</button>
+            <button class="entry-action" id="legacy-skip" type="button">Continuar sem importar</button>
+          </div>
+          <p class="auth-gate-footnote">A cópia deste navegador será mantida. Os registros existentes na nuvem não serão substituídos.</p>
+        </section>
+      </div>
+    </section>
+
+    <div class="application-shell" id="application-shell" hidden>
     <aside class="sidebar" aria-label="Navegação principal">
       <a class="brand" href="#home" data-route="home">
         <span class="brand-mark" aria-hidden="true">
@@ -53,17 +82,17 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button class="profile-button" type="button" disabled>
-          <span class="avatar">C</span>
-          <span class="profile-copy"><b>Carlos</b><small>Finanças pessoais</small></span>
+        <div class="profile-button" id="sidebar-profile">
+          <span class="avatar" data-user-avatar aria-hidden="true">O</span>
+          <span class="profile-copy"><b data-user-name>Conta local</b><small data-user-subtitle>Somente neste navegador</small></span>
           <span class="profile-menu">Perfil</span>
-        </button>
+        </div>
       </div>
     </aside>
 
     <header class="topbar">
       <div class="greeting">
-        <strong>Bom dia, Carlos</strong>
+        <strong id="greeting-name">Organize suas finanças</strong>
         <span>Quarta-feira, 23 de dezembro de 2026</span>
       </div>
       <div class="topbar-actions">
@@ -72,11 +101,11 @@
           <span>Notificações</span>
           <i aria-hidden="true"></i>
         </button>
-        <button class="top-profile" type="button" disabled>
-          <span class="avatar">C</span>
-          <span><b>Carlos</b><small>Conta pessoal</small></span>
+        <div class="top-profile" id="top-profile">
+          <span class="avatar" data-user-avatar aria-hidden="true">O</span>
+          <span><b data-user-name>Conta local</b><small data-user-subtitle>Somente neste navegador</small></span>
           <span class="profile-menu">Perfil</span>
-        </button>
+        </div>
       </div>
     </header>
 
@@ -127,8 +156,8 @@
             </article>
             <article class="metric-card">
               <div class="metric-top"><span>Rendimento dos investimentos</span><span class="metric-symbol invest-symbol" aria-hidden="true">%</span></div>
-              <strong class="money">—</strong>
-              <small>Sem dados de investimento registrados.</small>
+              <strong class="money" id="dashboard-investment-return">—</strong>
+              <small id="dashboard-investment-note">Sem dados de investimento registrados.</small>
             </article>
           </div>
           <article class="insight-card">
@@ -151,7 +180,7 @@
               <span><i class="legend-dot legend-expense"></i>Saídas realizadas</span>
             </div>
             <div class="flow-chart-scroll">
-              <div class="flow-chart" id="dashboard-flow-chart" role="img" aria-label="Entradas e saídas realizadas nos últimos seis meses"></div>
+              <svg class="flow-chart" id="dashboard-flow-chart" viewBox="0 0 1000 300" role="img" aria-label="Entradas e saídas realizadas nos últimos seis meses"></svg>
               <p class="chart-empty" id="dashboard-flow-empty" hidden>Sem movimentações realizadas neste período.</p>
             </div>
             <p class="chart-caption">Valores realizados por mês; lançamentos pendentes ficam fora do gráfico.</p>
@@ -206,7 +235,7 @@
       <section class="app-page transactions-page" id="transactions" data-page="transactions" data-title="Transações" hidden>
         <div class="page-wrap">
           <header class="page-intro">
-            <div><p class="eyebrow">Controle financeiro</p><h1>Transações</h1><p class="intro-copy">Escolha uma ação para registrar seu movimento.</p></div>
+            <div><p class="eyebrow">Controle financeiro</p><h1>Transações</h1><p class="intro-copy">Escolha uma ação para registrar.</p></div>
           </header>
 
           <div class="transaction-action-grid" aria-label="Adicionar movimento">
@@ -220,7 +249,7 @@
             </button>
           </div>
 
-          <p class="transaction-local-note">Os lançamentos ficam salvos neste navegador; ainda não há sincronização entre dispositivos.</p>
+          <p class="transaction-local-note" id="transaction-local-note">Os lançamentos ficam salvos neste navegador; ainda não há sincronização entre dispositivos.</p>
 
           <section class="ledger-results" aria-label="Lançamentos salvos">
             <p class="ledger-result-count" id="transaction-result-count" role="status" aria-live="polite"></p>
@@ -238,14 +267,13 @@
             <form id="transaction-form">
               <header class="dialog-heading">
                 <div>
-                  <p class="eyebrow">Movimentação financeira</p>
                   <h2 id="transaction-dialog-title">Novo lançamento</h2>
-                  <p class="dialog-subtitle" id="transaction-dialog-subtitle"></p>
                 </div>
                 <button class="dialog-close" type="button" data-close-transaction-dialog aria-label="Fechar">×</button>
               </header>
 
-              <div class="transaction-kind-toggle" role="group" aria-label="Tipo de movimento">
+              <div class="transaction-kind-toggle" data-selected="dynamic" role="group" aria-label="Tipo de movimento">
+                <span class="transaction-kind-indicator" aria-hidden="true"></span>
                 <button class="current" type="button" data-entry-kind="dynamic" aria-pressed="true">Dinâmico</button>
                 <button type="button" data-entry-kind="fixed" aria-pressed="false">Fixo</button>
               </div>
@@ -264,8 +292,7 @@
                   <span>Informar horário</span>
                 </label>
                 <label class="transaction-form-field transaction-time-field" for="transaction-time" id="transaction-time-field" hidden>
-                  <span>Horário</span>
-                  <input id="transaction-time" name="time" type="time" disabled />
+                  <input id="transaction-time" name="time" type="time" aria-label="Horário" disabled />
                 </label>
                 <label class="transaction-form-field" for="transaction-category" id="expense-category-field">
                   <span>Categoria</span>
@@ -273,7 +300,7 @@
                 </label>
                 <label class="transaction-form-field" for="transaction-description" id="expense-detail-field">
                   <span>Detalhe <small>(opcional)</small></span>
-                  <input id="transaction-description" name="description" type="text" maxlength="120" placeholder="Ex.: almoço com amigos" autocomplete="off" />
+                  <textarea id="transaction-description" name="description" rows="2" maxlength="120" placeholder="Ex.: almoço com amigos" autocomplete="off"></textarea>
                 </label>
                 <label class="transaction-form-field" for="transaction-income-origin" id="income-origin-field" hidden>
                   <span>Nome da entrada</span>
@@ -292,7 +319,7 @@
                 </p>
               </fieldset>
 
-              <p class="transaction-form-note" id="transaction-form-note">A data começa no dia de hoje. Você pode alterá-la e incluir um horário se quiser.</p>
+              <p class="transaction-form-note" id="transaction-form-note" hidden></p>
               <p class="transaction-form-error" id="transaction-form-error" role="alert" hidden></p>
 
               <footer class="dialog-actions">
@@ -307,7 +334,7 @@
       <section class="app-page analytics-page" id="analytics" data-page="analytics" data-title="Análises" hidden>
         <div class="page-wrap">
           <header class="page-intro">
-            <div><p class="eyebrow">Entenda seus hábitos</p><h1>Análises</h1><p class="intro-copy">Movimentações reais, comparações claras e compromissos separados do que já aconteceu.</p></div>
+            <div><p class="eyebrow">Entenda seus hábitos</p><h1>Análises</h1></div>
           </header>
           <p class="transaction-storage-error" id="analytics-data-error" role="alert" hidden></p>
           <section class="analytics-summary-grid" aria-label="Resumo deste mês">
@@ -331,14 +358,14 @@
                 <button type="button" data-analytics-months="6" aria-pressed="true">6 meses</button>
                 <button type="button" data-analytics-months="12" aria-pressed="false">12 meses</button>
               </div>
+              <div class="analytics-chart-legend">
+                <span><i class="legend-dot legend-income"></i>Entradas</span>
+                <span><i class="legend-dot legend-expense"></i>Saídas</span>
+                <span><i class="legend-dot legend-net"></i>Fluxo líquido</span>
+              </div>
             </header>
-            <div class="analytics-chart-legend">
-              <span><i class="legend-dot legend-income"></i>Entradas</span>
-              <span><i class="legend-dot legend-expense"></i>Saídas</span>
-              <span><i class="legend-dot legend-net"></i>Fluxo líquido</span>
-            </div>
             <div class="analytics-chart-scroll">
-              <div class="analytics-month-chart" id="analytics-month-chart" role="img" aria-label="Gráfico de movimentações mensais"></div>
+              <svg class="analytics-month-chart" id="analytics-month-chart" viewBox="0 0 1000 300" role="img" aria-label="Gráfico de movimentações mensais"></svg>
               <p class="chart-empty" id="analytics-month-chart-empty" hidden>O gráfico aparecerá quando houver movimentações realizadas.</p>
             </div>
           </section>
@@ -354,20 +381,22 @@
               <div class="analytics-classification" id="analytics-classification-list"></div>
               <p class="chart-empty" id="analytics-classification-empty" hidden>Nenhuma movimentação realizada neste mês.</p>
             </section>
-            <section class="surface-card analytics-detail-card">
-              <header class="section-heading"><div><p class="eyebrow">Mesmo intervalo do mês anterior</p><h2>Comparação mensal</h2></div></header>
-              <div class="analytics-comparison" id="analytics-comparison"></div>
-              <p class="chart-empty" id="analytics-comparison-empty" hidden>É preciso registrar movimentações em ambos os períodos para comparar.</p>
-            </section>
-            <section class="surface-card analytics-detail-card">
-              <header class="section-heading"><div><p class="eyebrow">Projeção recorrente</p><h2>Fixos esperados por mês</h2></div></header>
-              <div class="analytics-fixed-totals">
-                <div><span>Entradas fixas</span><strong id="analytics-fixed-income">R$ 0,00</strong></div>
-                <div><span>Saídas fixas</span><strong id="analytics-fixed-expense">R$ 0,00</strong></div>
-                <div><span>Resultado</span><strong id="analytics-fixed-net">R$ 0,00</strong></div>
-              </div>
-              <p class="analytics-footnote">Equivalente mensal; pagamentos e recebimentos únicos não entram.</p>
-            </section>
+            <div class="analytics-comparison-fixed-grid">
+              <section class="surface-card analytics-detail-card">
+                <header class="section-heading"><div><p class="eyebrow">Mesmo intervalo do mês anterior</p><h2>Comparação mensal</h2></div></header>
+                <div class="analytics-comparison" id="analytics-comparison"></div>
+                <p class="chart-empty" id="analytics-comparison-empty" hidden>É preciso registrar movimentações em ambos os períodos para comparar.</p>
+              </section>
+              <section class="surface-card analytics-detail-card">
+                <header class="section-heading"><div><p class="eyebrow">Projeção recorrente</p><h2>Fixos esperados por mês</h2></div></header>
+                <div class="analytics-fixed-totals">
+                  <div><span>Entradas fixas</span><strong id="analytics-fixed-income">R$ 0,00</strong></div>
+                  <div><span>Saídas fixas</span><strong id="analytics-fixed-expense">R$ 0,00</strong></div>
+                  <div><span>Resultado</span><strong id="analytics-fixed-net">R$ 0,00</strong></div>
+                </div>
+                <p class="analytics-footnote">Pagamentos e recebimentos únicos não entram.</p>
+              </section>
+            </div>
             <section class="surface-card analytics-detail-card">
               <header class="section-heading analytics-pending-heading">
                 <div><p class="eyebrow">Valores ainda não realizados</p><h2>O que está pendente</h2></div>
@@ -379,26 +408,69 @@
               <div class="analytics-pending-list" id="analytics-pending-list"></div>
               <p class="chart-empty" id="analytics-pending-empty">Nenhum lançamento pendente.</p>
             </section>
+            <section class="surface-card analytics-insights-card">
+              <header class="section-heading"><div><p class="eyebrow">Leitura dos seus dados</p><h2>Observações</h2></div></header>
+              <ul id="analytics-insights-list" class="analytics-insights-list"></ul>
+            </section>
           </div>
 
-          <section class="surface-card analytics-insights-card">
-            <header class="section-heading"><div><p class="eyebrow">Leitura dos seus dados</p><h2>Observações</h2></div></header>
-            <ul id="analytics-insights-list" class="analytics-insights-list"></ul>
-          </section>
-          <p class="analytics-data-note">As análises consideram apenas transações registradas. Rendimentos de investimentos não estão disponíveis porque ainda não há registros de investimentos.</p>
+          <p class="analytics-data-note">As análises de fluxo consideram apenas transações registradas. Saldos e rendimentos de reservas e investimentos ficam separados e são acompanhados em Reserva e investimentos.</p>
         </div>
       </section>
 
-      <section class="app-page placeholder-page" id="budgets" data-page="budgets" data-title="Orçamentos" hidden>
+      <section class="app-page budgets-page" id="budgets" data-page="budgets" data-title="Orçamentos" hidden>
         <div class="page-wrap">
           <header class="page-intro">
-            <div><p class="eyebrow">Planejamento</p><h1>Orçamentos</h1><p class="intro-copy">Defina limites por período e categoria.</p></div>
+            <div><p class="eyebrow">Planejamento mensal</p><h1>Orçamentos</h1><p class="intro-copy">Acompanhe seus gastos por categoria sem misturar o que ainda está pendente.</p></div>
+            <div class="intro-controls">
+              <label class="budget-month-picker" for="budget-period"><span>Mês</span><input id="budget-period" type="month" aria-label="Mês dos orçamentos" /></label>
+              <button class="add-transaction" type="button" id="budget-add"><span aria-hidden="true">+</span> Novo orçamento</button>
+            </div>
           </header>
-          <article class="placeholder-content">
-            <span class="placeholder-number">03</span>
-            <h2>Orçamentos ainda não estão ativos.</h2>
-            <p>Esta página está preparada para uma etapa futura do roteiro.</p>
-          </article>
+          <p class="transaction-storage-error" id="budget-data-error" role="alert" hidden></p>
+          <p class="transaction-feedback" id="budget-feedback" role="status" aria-live="polite" hidden></p>
+          <p class="budget-period-caption" id="budget-period-caption"></p>
+          <section class="budget-summary-grid" aria-label="Resumo dos orçamentos do mês">
+            <article class="budget-summary-card"><span>Limites cadastrados</span><strong id="budget-total-limit">R$ 0,00</strong><small>Soma das categorias com orçamento</small></article>
+            <article class="budget-summary-card expense-summary"><span>Gastos realizados</span><strong id="budget-total-spent">R$ 0,00</strong><small>Somente saídas já pagas</small></article>
+            <article class="budget-summary-card pending-summary"><span>Saídas pendentes</span><strong id="budget-total-pending">R$ 0,00</strong><small>Separadas do total realizado</small></article>
+          </section>
+          <div class="budget-content-grid">
+            <section class="surface-card budget-list-card" aria-labelledby="budget-list-title">
+              <header class="section-heading"><div><p class="eyebrow">Limites por categoria</p><h2 id="budget-list-title">Como está o mês</h2></div></header>
+              <div class="budget-list" id="budget-list"></div>
+              <article class="budget-empty" id="budget-empty">
+                <h3>Nenhum orçamento para este mês</h3>
+                <p>Defina um limite para acompanhar gastos pagos e compromissos pendentes por categoria.</p>
+                <button class="entry-action primary-action" type="button" id="budget-empty-add">Criar primeiro orçamento</button>
+              </article>
+            </section>
+            <section class="surface-card budget-unbudgeted-card" aria-labelledby="budget-unbudgeted-heading">
+              <header class="section-heading"><div><p class="eyebrow">Visibilidade completa</p><h2 id="budget-unbudgeted-heading">Sem gastos fora dos orçamentos</h2></div></header>
+              <p class="budget-unbudgeted-intro">Gastos pagos em categorias que ainda não têm um limite definido.</p>
+              <div class="budget-unbudgeted-list" id="budget-unbudgeted" hidden></div>
+              <p class="chart-empty" id="budget-unbudgeted-empty">Nenhuma saída paga fora dos orçamentos neste mês.</p>
+            </section>
+          </div>
+          <dialog class="transaction-dialog" id="budget-dialog" aria-labelledby="budget-dialog-title">
+            <form id="budget-form">
+              <header class="dialog-heading">
+                <div><p class="eyebrow">Limite de gastos</p><h2 id="budget-dialog-title">Novo orçamento</h2></div>
+                <button class="dialog-close" type="button" data-close-budget-dialog aria-label="Fechar">×</button>
+              </header>
+              <div class="transaction-fields">
+                <label class="transaction-form-field" for="budget-category"><span>Categoria</span><select id="budget-category" name="categoryId" required></select></label>
+                <label class="transaction-form-field" for="budget-limit"><span>Limite mensal</span><input id="budget-limit" name="limit" type="text" inputmode="decimal" placeholder="R$ 0,00" required /></label>
+                <label class="transaction-form-field" for="budget-form-month"><span>Mês</span><input id="budget-form-month" name="month" type="month" required /></label>
+              </div>
+              <p class="transaction-form-note">O progresso considera gastos pagos. Lançamentos pendentes aparecem separados e não reduzem o limite até serem pagos.</p>
+              <p class="transaction-form-error" id="budget-form-error" role="alert" hidden></p>
+              <footer class="dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-budget-dialog>Cancelar</button>
+                <button class="add-transaction" type="submit">Salvar orçamento</button>
+              </footer>
+            </form>
+          </dialog>
         </div>
       </section>
 
@@ -551,16 +623,59 @@
         </div>
       </section>
 
-      <section class="app-page placeholder-page" id="assets" data-page="assets" data-title="Reserva e investimentos" hidden>
+      <section class="app-page assets-page" id="assets" data-page="assets" data-title="Reserva e investimentos" hidden>
         <div class="page-wrap">
           <header class="page-intro">
-            <div><p class="eyebrow">Patrimônio protegido</p><h1>Reserva e investimentos</h1><p class="intro-copy">Acompanhe separadamente dinheiro disponível, reserva e investimentos.</p></div>
+            <div><p class="eyebrow">Patrimônio protegido</p><h1>Reserva e investimentos</h1><p class="intro-copy">Acompanhe valores atuais, principal aplicado e rendimentos informados.</p></div>
+            <div class="intro-controls">
+              <button class="add-transaction" type="button" id="asset-add"><span aria-hidden="true">+</span> Cadastrar valor</button>
+            </div>
           </header>
-          <article class="placeholder-content">
-            <span class="placeholder-number">06</span>
-            <h2>Seu patrimônio ainda não está sendo calculado.</h2>
-            <p>Valores ilustrativos do Início não representam contas ou investimentos cadastrados.</p>
-          </article>
+          <p class="transaction-storage-error" id="asset-data-error" role="alert" hidden></p>
+          <p class="transaction-feedback" id="asset-feedback" role="status" aria-live="polite" hidden></p>
+          <section class="asset-summary-grid" aria-label="Resumo da reserva e dos investimentos">
+            <article class="asset-summary-card reserve-summary"><span>Reserva atual</span><strong id="asset-reserve-total">R$ 0,00</strong><small id="asset-restricted-total">Parte restrita: R$ 0,00</small></article>
+            <article class="asset-summary-card"><span>Principal investido</span><strong id="asset-invested-principal">R$ 0,00</strong><small>Valores aportados nos investimentos</small></article>
+            <article class="asset-summary-card"><span>Valor atual investido</span><strong id="asset-invested-current">R$ 0,00</strong><small>Saldo informado por instituição</small></article>
+            <article class="asset-summary-card yield-summary"><span>Rendimento acumulado</span><strong id="asset-investment-yield">R$ 0,00</strong><small>Valor atual menos principal; sem projeções</small></article>
+          </section>
+          <div class="asset-groups">
+            <section class="asset-group reserve-group" aria-labelledby="reserve-heading">
+              <header class="asset-group-heading"><span class="asset-group-mark" aria-hidden="true">◇</span><div><p class="eyebrow">Proteção financeira</p><h2 id="reserve-heading">Reserva de emergência</h2><p>Identifique valores disponíveis e os que devem ficar protegidos.</p></div></header>
+              <div class="asset-list" id="reserve-list"></div>
+              <p class="asset-empty" id="reserve-empty">Nenhuma reserva cadastrada.</p>
+            </section>
+            <section class="asset-group investment-group" aria-labelledby="investment-heading">
+              <header class="asset-group-heading"><span class="asset-group-mark" aria-hidden="true">↗</span><div><p class="eyebrow">Aplicações financeiras</p><h2 id="investment-heading">Investimentos</h2><p>Veja o principal, saldo atual, instituição e taxa contratada informada.</p></div></header>
+              <div class="asset-list" id="investment-list"></div>
+              <p class="asset-empty" id="investment-empty">Nenhum investimento cadastrado.</p>
+            </section>
+          </div>
+          <p class="asset-disclaimer">Os rendimentos são calculados apenas pela diferença entre principal e valor atual que você informar. A taxa anual é registrada para consulta e não gera estimativas.</p>
+          <dialog class="transaction-dialog" id="asset-dialog" aria-labelledby="asset-dialog-title">
+            <form id="asset-form">
+              <header class="dialog-heading">
+                <div><p class="eyebrow">Patrimônio financeiro</p><h2 id="asset-dialog-title">Cadastrar valor</h2></div>
+                <button class="dialog-close" type="button" data-close-asset-dialog aria-label="Fechar">×</button>
+              </header>
+              <div class="transaction-fields">
+                <label class="transaction-form-field" for="asset-kind"><span>Tipo</span><select id="asset-kind" name="kind"><option value="reserve">Reserva de emergência</option><option value="investment">Investimento</option></select></label>
+                <label class="transaction-form-field" for="asset-name"><span>Nome</span><input id="asset-name" name="name" type="text" maxlength="120" placeholder="Ex.: CDB, reserva imediata" required /></label>
+                <label class="transaction-form-field" for="asset-institution"><span>Instituição</span><input id="asset-institution" name="institution" type="text" maxlength="120" placeholder="Ex.: banco ou corretora" required /></label>
+                <label class="transaction-form-field" for="asset-principal"><span>Principal / valor aportado</span><input id="asset-principal" name="principal" type="text" inputmode="decimal" placeholder="R$ 0,00" required /></label>
+                <label class="transaction-form-field" for="asset-current-value"><span>Valor atual</span><input id="asset-current-value" name="currentValue" type="text" inputmode="decimal" placeholder="R$ 0,00" required /></label>
+                <label class="transaction-form-field" for="asset-updated-on"><span>Data deste saldo</span><input id="asset-updated-on" name="updatedOn" type="date" required /></label>
+                <label class="transaction-form-field" for="asset-annual-rate"><span>Taxa anual contratada (opcional)</span><input id="asset-annual-rate" name="annualRate" type="text" inputmode="decimal" placeholder="Ex.: 10,50%" /></label>
+                <label class="transaction-form-field asset-restricted-field" for="asset-restricted" id="asset-restricted-field"><input id="asset-restricted" name="restricted" type="checkbox" /><span>Valor reservado e não disponível para gastos comuns</span></label>
+              </div>
+              <p class="transaction-form-note">Atualize manualmente o saldo para registrar a valorização. A taxa informada não é usada para estimar ganhos futuros.</p>
+              <p class="transaction-form-error" id="asset-form-error" role="alert" hidden></p>
+              <footer class="dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-asset-dialog>Cancelar</button>
+                <button class="add-transaction" type="submit">Salvar valor</button>
+              </footer>
+            </form>
+          </dialog>
         </div>
       </section>
 
@@ -569,10 +684,46 @@
           <header class="page-intro">
             <div><p class="eyebrow">Preferências pessoais</p><h1>Configurações</h1><p class="intro-copy">Ajustes da sua experiência no Organiza.</p></div>
           </header>
+          <section class="account-settings-card" aria-labelledby="account-settings-heading">
+            <div>
+              <p class="eyebrow">Conta e dados</p>
+              <h2 id="account-settings-heading">Armazenamento financeiro</h2>
+              <p id="account-sync-status" role="status">Os dados ficam neste navegador.</p>
+              <p class="account-email" id="account-email" hidden></p>
+              <p class="account-legacy-note" id="account-legacy-note" hidden></p>
+              <p class="transaction-storage-error" id="account-error" role="alert" hidden></p>
+              <button class="entry-action" id="legacy-import-again" type="button" hidden>Importar dados antigos deste navegador</button>
+            </div>
+            <button class="entry-action remove-action" id="google-sign-out" type="button" hidden>Sair da conta Google</button>
+          </section>
+          <section class="sync-conflicts-panel" id="sync-conflicts-panel" hidden aria-labelledby="sync-conflicts-heading">
+            <p class="eyebrow">Revisão necessária</p>
+            <h2 id="sync-conflicts-heading">Alterações em mais de um dispositivo</h2>
+            <p>As duas versões foram preservadas. Escolha qual deve ficar na sua conta.</p>
+            <div class="sync-conflict-list" id="sync-conflict-list"></div>
+          </section>
+          <section class="dev-demo-panel" id="demo-data-panel" hidden aria-labelledby="demo-data-heading">
+            <p class="eyebrow">Ambiente local de desenvolvimento</p>
+            <h2 id="demo-data-heading">Exemplos para explorar o Organiza</h2>
+            <p>Adicione um conjunto de lançamentos, orçamentos, compromissos e investimentos de exemplo ao armazenamento deste navegador. Os registros existentes não serão substituídos. Esta ação é manual e só aparece durante <code>npm run dev</code>.</p>
+            <ul>
+              <li>Histórico realizado de seis meses, com ganhos variáveis, despesas por categoria e um mês com gasto extraordinário.</li>
+              <li>Gastos e ganhos em datas e categorias diferentes, com lançamentos pagos e pendentes.</li>
+              <li>Assinatura e salário automáticos, conta e ganho fixos manuais, pagamento e recebimento únicos.</li>
+              <li>Orçamentos mensais em categorias variadas e valores fora do limite.</li>
+              <li>Reserva protegida e investimentos em instituições diferentes, com principal, saldo atual e taxas anuais.</li>
+            </ul>
+            <div class="demo-data-actions">
+              <button class="add-transaction" type="button" id="demo-data-add">Adicionar exemplos</button>
+              <button class="entry-action remove-action" type="button" id="demo-data-remove">Remover apenas os exemplos</button>
+            </div>
+            <p class="transaction-feedback" id="demo-data-status" role="status" aria-live="polite" hidden></p>
+            <p class="transaction-storage-error" id="demo-data-error" role="alert" hidden></p>
+          </section>
           <article class="placeholder-content">
             <span class="placeholder-number">07</span>
-            <h2>Configurações serão incluídas em uma etapa futura.</h2>
-            <p>Esta versão não armazena perfil nem preferências.</p>
+            <h2>Mais preferências serão adicionadas em etapas futuras.</h2>
+            <p>O acesso e o armazenamento da conta são apresentados acima.</p>
           </article>
         </div>
       </section>
@@ -610,5 +761,6 @@
       <a href="#analytics" data-route="analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7"/></svg><span>Análises</span></a>
       <a href="#more" data-route="more" data-route-group="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Mais</span></a>
     </nav>
+    </div>
   </body>
 </html>

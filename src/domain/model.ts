@@ -87,3 +87,22 @@ export interface FinancialSnapshot {
   readonly investmentPrincipalCents: MoneyCents;
   readonly investmentEarningsCents: MoneyCents;
 }
+
+interface FinancialAssetBase {
+  readonly id: string;
+  readonly name: string;
+  readonly institution: string;
+  readonly principalCents: MoneyCents;
+  readonly currentValueCents: MoneyCents;
+  readonly annualRateBasisPoints: number | null;
+  readonly updatedOn: LocalDate;
+}
+
+export type FinancialAsset =
+  | (FinancialAssetBase & {
+      readonly kind: "reserve";
+      readonly restricted: boolean;
+    })
+  | (FinancialAssetBase & {
+      readonly kind: "investment";
+    });

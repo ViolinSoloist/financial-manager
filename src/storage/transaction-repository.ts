@@ -55,7 +55,7 @@ function isValidLocalTime(value: unknown): value is LocalTime {
   );
 }
 
-function isFinancialEntry(value: unknown): value is FinancialEntry {
+export function isFinancialEntry(value: unknown): value is FinancialEntry {
   if (!isRecord(value)) {
     return false;
   }
