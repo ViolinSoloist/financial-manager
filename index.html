@@ -503,25 +503,84 @@
               <p class="chart-empty" id="budget-unbudgeted-empty">Nenhuma saída paga fora dos orçamentos neste mês.</p>
             </section>
           </div>
-          <dialog class="transaction-dialog" id="budget-dialog" aria-labelledby="budget-dialog-title">
+          
+          <dialog class="transaction-dialog budget-dialog" id="budget-dialog" aria-labelledby="budget-dialog-title">
             <form id="budget-form">
               <header class="dialog-heading">
-                <div><p class="eyebrow">Limite de gastos</p><h2 id="budget-dialog-title">Novo orçamento</h2></div>
+                <div>
+                  <p class="eyebrow" id="budget-dialog-eyebrow">Limite de gastos</p>
+                  <h2 id="budget-dialog-title">Novo orçamento</h2>
+                </div>
                 <button class="dialog-close" type="button" data-close-budget-dialog aria-label="Fechar">×</button>
               </header>
-              <div class="transaction-fields">
-                <label class="transaction-form-field" for="budget-category"><span>Categoria</span><select id="budget-category" name="categoryId" required></select></label>
-                <label class="transaction-form-field" for="budget-limit"><span>Limite mensal</span><input id="budget-limit" name="limit" type="text" inputmode="decimal" placeholder="R$ 0,00" required /></label>
-                <label class="transaction-form-field" for="budget-form-month"><span>Mês</span><input id="budget-form-month" name="month" type="month" required /></label>
+
+              <div class="budget-mode-toggle" id="budget-mode-toggle" data-mode="single" role="group" aria-label="Modo de criação">
+                <span class="budget-mode-indicator" aria-hidden="true"></span>
+                <button class="current" type="button" data-budget-mode="single" aria-pressed="true">Categoria única</button>
+                <button type="button" data-budget-mode="copy" aria-pressed="false">Copiar mês anterior</button>
               </div>
-              <p class="transaction-form-note">O progresso considera gastos pagos. Lançamentos pendentes aparecem separados e não reduzem o limite até serem pagos.</p>
+
+              <fieldset class="transaction-fields budget-single-fields" id="budget-single-fields">
+                <label class="transaction-form-field" for="budget-category">
+                  <span>Categoria</span>
+                  <select id="budget-category" name="categoryId" required></select>
+                </label>
+                <label class="transaction-form-field" for="budget-limit">
+                  <span>Limite mensal</span>
+                  <input id="budget-limit" name="limit" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" required />
+                </label>
+                <div class="transaction-form-field budget-form-month-field">
+                  <label for="budget-form-month">Mês</label>
+                  <div class="budget-month-stepper">
+                    <button class="budget-month-nav" type="button" id="budget-form-month-prev" aria-label="Mês anterior">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                    </button>
+                    <select id="budget-form-month" name="month" required></select>
+                    <button class="budget-month-nav" type="button" id="budget-form-month-next" aria-label="Próximo mês">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="transaction-fields budget-copy-fields" id="budget-copy-fields" disabled hidden>
+                <label class="transaction-form-field budget-copy-full" for="budget-copy-source">
+                  <span>Copiar de</span>
+                  <select id="budget-copy-source" name="sourceMonth"></select>
+                </label>
+                <div class="transaction-form-field budget-copy-full">
+                  <label for="budget-copy-target">Para o mês</label>
+                  <div class="budget-month-stepper">
+                    <button class="budget-month-nav" type="button" id="budget-copy-target-prev" aria-label="Mês de destino anterior">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                    </button>
+                    <select id="budget-copy-target" name="targetMonth"></select>
+                    <button class="budget-month-nav" type="button" id="budget-copy-target-next" aria-label="Próximo mês de destino">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="budget-copy-preview budget-copy-full" id="budget-copy-preview" aria-live="polite" hidden></div>
+              </fieldset>
+
+              <p class="transaction-form-note" id="budget-form-note">O progresso considera gastos pagos. Lançamentos pendentes aparecem separados e não reduzem o limite até serem pagos.</p>
               <p class="transaction-form-error" id="budget-form-error" role="alert" hidden></p>
-              <footer class="dialog-actions">
-                <button class="dialog-cancel" type="button" data-close-budget-dialog>Cancelar</button>
-                <button class="add-transaction" type="submit">Salvar orçamento</button>
+
+              <div class="budget-delete-confirm" id="budget-delete-confirm" role="alert" hidden>
+                <p id="budget-delete-confirm-text"></p>
+                <div class="budget-delete-confirm-actions">
+                  <button class="entry-action" type="button" id="budget-delete-cancel">Manter</button>
+                  <button class="entry-action budget-delete-danger" type="button" id="budget-delete-confirm-btn">Sim, remover</button>
+                </div>
+              </div>
+
+              <footer class="dialog-actions budget-dialog-actions">
+                <button class="entry-action remove-action budget-delete-trigger" type="button" id="budget-delete-trigger" hidden>Remover</button>
+                <button class="add-transaction budget-submit-button" type="submit" id="budget-submit">Salvar orçamento</button>
               </footer>
             </form>
           </dialog>
+
         </div>
       </section>
 
