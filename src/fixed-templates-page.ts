@@ -46,17 +46,85 @@ function requiredElement<T extends Element>(selector: string): T {
   return element;
 }
 
-function makeButton(
-  label: string,
-  className: string,
-  ariaLabel: string,
-): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.textContent = label;
-  button.setAttribute("aria-label", ariaLabel);
-  return button;
+function createChevronRightSvg(): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M9 18l6-6-6-6");
+  svg.append(path);
+  return svg;
+}
+
+function setupStickyColumns(
+  first: HTMLElement,
+  second: HTMLElement,
+): () => void {
+  const scrollContainer =
+    first.closest<HTMLElement>(".scroll-content") ??
+    document.querySelector<HTMLElement>(".scroll-content");
+  const edgeGap = 20;
+
+  function update(): void {
+    const viewportHeight = scrollContainer?.clientHeight || window.innerHeight;
+    const firstHeight = first.offsetHeight;
+    const secondHeight = second.offsetHeight;
+
+    if (firstHeight === 0 || secondHeight === 0 || viewportHeight === 0) {
+      first.classList.remove("is-sticky-column");
+      second.classList.remove("is-sticky-column");
+      first.style.removeProperty("--sticky-column-top");
+      second.style.removeProperty("--sticky-column-top");
+      return;
+    }
+
+    const tolerance = 2;
+    let shorter: HTMLElement | null = null;
+    let taller: HTMLElement | null = null;
+
+    if (firstHeight < secondHeight - tolerance) {
+      shorter = first;
+      taller = second;
+    } else if (secondHeight < firstHeight - tolerance) {
+      shorter = second;
+      taller = first;
+    }
+
+    if (!shorter || !taller) {
+      first.classList.remove("is-sticky-column");
+      second.classList.remove("is-sticky-column");
+      first.style.removeProperty("--sticky-column-top");
+      second.style.removeProperty("--sticky-column-top");
+      return;
+    }
+
+    taller.classList.remove("is-sticky-column");
+    taller.style.removeProperty("--sticky-column-top");
+
+    const shorterHeight = shorter.offsetHeight;
+    const topOffset =
+      shorterHeight + edgeGap * 2 <= viewportHeight
+        ? edgeGap
+        : viewportHeight - shorterHeight - edgeGap;
+
+    shorter.style.setProperty(
+      "--sticky-column-top",
+      `${Math.round(topOffset)}px`,
+    );
+    shorter.classList.add("is-sticky-column");
+  }
+
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(update);
+    observer.observe(first);
+    observer.observe(second);
+    if (scrollContainer) {
+      observer.observe(scrollContainer);
+    }
+  }
+  window.addEventListener("resize", update);
+  update();
+  return update;
 }
 
 function localToday(): LocalDate {
@@ -69,7 +137,9 @@ function isLocalDate(value: string): value is LocalDate {
     return false;
   }
   const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
 }
 
 function directionForKind(kind: TemplateKind): TransactionDirection {
@@ -129,6 +199,9 @@ export function initializeFixedTemplatesPage(
 ): FixedTemplateCatalog {
   const dialog = requiredElement<HTMLDialogElement>("#fixed-template-dialog");
   const form = requiredElement<HTMLFormElement>("#fixed-template-form");
+  const dialogEyebrow = requiredElement<HTMLElement>(
+    "#fixed-template-dialog-eyebrow",
+  );
   const dialogTitle = requiredElement<HTMLElement>(
     "#fixed-template-dialog-title",
   );
@@ -181,6 +254,24 @@ export function initializeFixedTemplatesPage(
   const formError = requiredElement<HTMLElement>(
     "#fixed-template-form-error",
   );
+  const deleteConfirm = requiredElement<HTMLElement>(
+    "#fixed-template-delete-confirm",
+  );
+  const deleteConfirmText = requiredElement<HTMLElement>(
+    "#fixed-template-delete-confirm-text",
+  );
+  const deleteCancelButton = requiredElement<HTMLButtonElement>(
+    "#fixed-template-delete-cancel",
+  );
+  const deleteConfirmButton = requiredElement<HTMLButtonElement>(
+    "#fixed-template-delete-confirm-btn",
+  );
+  const deleteTriggerButton = requiredElement<HTMLButtonElement>(
+    "#fixed-template-delete-trigger",
+  );
+  const submitButton = requiredElement<HTMLButtonElement>(
+    "#fixed-template-submit",
+  );
   const storageError = requiredElement<HTMLElement>(
     "#fixed-template-storage-error",
   );
@@ -193,9 +284,6 @@ export function initializeFixedTemplatesPage(
       "[data-close-fixed-template-dialog]",
     ),
   );
-  const submitButton = requiredElement<HTMLButtonElement>(
-    "#fixed-template-form button[type='submit']",
-  );
   const expectedIncome = requiredElement<HTMLElement>(
     "#expected-fixed-income",
   );
@@ -204,6 +292,12 @@ export function initializeFixedTemplatesPage(
   );
   const expectedProfit = requiredElement<HTMLElement>(
     "#expected-fixed-profit",
+  );
+  const expenseGroup = requiredElement<HTMLElement>(
+    "#bills .fixed-template-group.expense-group",
+  );
+  const incomeGroup = requiredElement<HTMLElement>(
+    "#bills .fixed-template-group.income-group",
   );
   const sections: readonly TemplateSection[] = [
     {
@@ -258,6 +352,102 @@ export function initializeFixedTemplatesPage(
   let editingId: string | null = null;
   const listeners = new Set<() => void>();
 
+  const updateStickyColumns = setupStickyColumns(expenseGroup, incomeGroup);
+
+  let closeTimer: number | null = null;
+  let onCloseAnimationEnd: ((event: AnimationEvent) => void) | null = null;
+  let heightAnimation: Animation | null = null;
+
+  function cancelPendingClose(): void {
+    if (closeTimer !== null) {
+      window.clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    if (onCloseAnimationEnd) {
+      dialog.removeEventListener("animationend", onCloseAnimationEnd);
+      onCloseAnimationEnd = null;
+    }
+    dialog.classList.remove("is-closing");
+  }
+
+  function cancelHeightAnimation(): void {
+    if (heightAnimation) {
+      const active = heightAnimation;
+      heightAnimation = null;
+      active.cancel();
+    }
+    dialog.classList.remove("is-resizing");
+  }
+
+  function animateDialogResize<T>(applyChanges: () => T): T {
+    if (
+      !dialog.open ||
+      dialog.classList.contains("is-closing") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      cancelHeightAnimation();
+      return applyChanges();
+    }
+
+    const startHeight = dialog.offsetHeight;
+    cancelHeightAnimation();
+    const result = applyChanges();
+    const endHeight = dialog.offsetHeight;
+
+    if (Math.abs(startHeight - endHeight) >= 1) {
+      dialog.classList.add("is-resizing");
+      const animation = dialog.animate(
+        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+        {
+          duration: 280,
+          easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
+        },
+      );
+      heightAnimation = animation;
+
+      const cleanup = (): void => {
+        if (heightAnimation === animation) {
+          heightAnimation = null;
+          dialog.classList.remove("is-resizing");
+        }
+      };
+      animation.addEventListener("finish", cleanup);
+      animation.addEventListener("cancel", cleanup);
+    }
+
+    return result;
+  }
+
+  function closeDialog(): void {
+    if (!dialog.open || dialog.classList.contains("is-closing")) {
+      return;
+    }
+    cancelHeightAnimation();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dialog.close();
+      return;
+    }
+    dialog.classList.add("is-closing");
+
+    const finish = (): void => {
+      if (dialog.open) {
+        dialog.close();
+      }
+      cancelPendingClose();
+    };
+
+    onCloseAnimationEnd = (event: AnimationEvent) => {
+      if (
+        event.target === dialog &&
+        event.animationName === "budget-dialog-close"
+      ) {
+        finish();
+      }
+    };
+    dialog.addEventListener("animationend", onCloseAnimationEnd);
+    closeTimer = window.setTimeout(finish, 260);
+  }
+
   function setStorageError(error: unknown, blockStorage: boolean): void {
     if (error instanceof FixedTemplateStorageError) {
       storageError.textContent = error.message;
@@ -298,6 +488,11 @@ export function initializeFixedTemplatesPage(
   function clearFormError(): void {
     formError.textContent = "";
     formError.hidden = true;
+  }
+
+  function resetDeleteConfirmation(): void {
+    deleteConfirm.hidden = true;
+    deleteTriggerButton.disabled = false;
   }
 
   function updateConditionalFields(): void {
@@ -356,14 +551,20 @@ export function initializeFixedTemplatesPage(
   }
 
   function renderTemplate(template: FixedEntryTemplate): HTMLElement {
-    const card = document.createElement("article");
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = `fixed-template-card ${template.kind} ${template.direction}`;
+    card.setAttribute(
+      "aria-label",
+      `Editar ${template.name}: ${formatMoney(template.amountCents)}`,
+    );
 
-    const details = document.createElement("div");
+    const details = document.createElement("span");
     details.className = "fixed-template-copy";
-    const title = document.createElement("h3");
+    const title = document.createElement("span");
+    title.className = "fixed-template-title";
     title.textContent = template.name;
-    const subtitle = document.createElement("p");
+    const subtitle = document.createElement("span");
     subtitle.className = `fixed-template-type ${template.direction}`;
     subtitle.textContent =
       template.kind === "bill" && !template.expiresOn
@@ -371,34 +572,20 @@ export function initializeFixedTemplatesPage(
         : kindLabel(template);
     details.append(title, subtitle);
 
+    const trailing = document.createElement("span");
+    trailing.className = "fixed-template-trailing";
     const amount = document.createElement("strong");
     amount.className = "fixed-template-amount";
     amount.textContent = formatMoney(template.amountCents);
+    const editHint = document.createElement("span");
+    editHint.className = "fixed-template-edit-hint";
+    editHint.setAttribute("aria-hidden", "true");
+    editHint.textContent = "Editar";
+    editHint.append(createChevronRightSvg());
+    trailing.append(amount, editHint);
 
-    const actions = document.createElement("div");
-    actions.className = "fixed-template-actions";
-    const editButton = makeButton(
-      "Editar",
-      "entry-action",
-      `Editar ${template.name}`,
-    );
-    editButton.addEventListener("click", () => openForm(template));
-    const removeButton = makeButton(
-      "Remover",
-      "entry-action remove-action",
-      `Remover ${template.name}`,
-    );
-    removeButton.addEventListener("click", () => {
-      if (!window.confirm(`Remover “${template.name}” dos compromissos fixos?`)) {
-        return;
-      }
-      commit(
-        templates.filter((current) => current.id !== template.id),
-        "Compromisso removido. Lançamentos já registrados foram mantidos.",
-      );
-    });
-    actions.append(editButton, removeButton);
-    card.append(details, amount, actions);
+    card.append(details, trailing);
+    card.addEventListener("click", () => openForm(template));
     return card;
   }
 
@@ -454,6 +641,7 @@ export function initializeFixedTemplatesPage(
       moneyFromCents(incomeCents - expenseCents),
     );
     expectedProfit.classList.toggle("negative", incomeCents < expenseCents);
+    updateStickyColumns();
   }
 
   function refreshTemplates(): void {
@@ -476,6 +664,9 @@ export function initializeFixedTemplatesPage(
     try {
       saveFixedTemplates(nextTemplates, storage);
     } catch (error) {
+      if (dialog.open && error instanceof FixedTemplateStorageError) {
+        animateDialogResize(() => setFormError(error.message));
+      }
       setStorageError(error, error instanceof DOMException);
       return false;
     }
@@ -499,6 +690,7 @@ export function initializeFixedTemplatesPage(
 
     form.reset();
     clearFormError();
+    resetDeleteConfirmation();
     editingId = template?.id ?? null;
     kindInput.value = template?.kind ?? "subscription";
     kindInput.disabled = Boolean(template);
@@ -511,7 +703,8 @@ export function initializeFixedTemplatesPage(
     amountInput.value = template
       ? `${Math.floor(template.amountCents / 100)},${String(template.amountCents % 100).padStart(2, "0")}`
       : "";
-    categoryInput.value = template?.categoryId ?? categoryInput.options[0]?.value ?? "";
+    categoryInput.value =
+      template?.categoryId ?? categoryInput.options[0]?.value ?? "";
     expiresOnInput.value =
       template?.kind === "bill" ? template.expiresOn ?? "" : "";
     dueOnInput.value =
@@ -540,15 +733,25 @@ export function initializeFixedTemplatesPage(
       autoGenerateInput.checked = template.autoGenerate;
     }
 
+    dialogEyebrow.textContent = template
+      ? "Editar compromisso"
+      : "Novo compromisso";
     dialogTitle.textContent = template
       ? "Editar compromisso fixo"
       : "Cadastrar compromisso";
     submitButton.textContent = template
       ? "Salvar alterações"
       : "Salvar compromisso";
+    deleteTriggerButton.hidden = editingId === null;
+
+    cancelPendingClose();
+    cancelHeightAnimation();
     updateConditionalFields();
-    dialog.showModal();
-    nameInput.focus();
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    nameInput.focus({ preventScroll: true });
   }
 
   function readSchedule(): RecurrenceSchedule | null {
@@ -692,19 +895,82 @@ export function initializeFixedTemplatesPage(
 
   addButton.addEventListener("click", () => openForm());
   for (const button of closeButtons) {
-    button.addEventListener("click", () => {
-      kindInput.disabled = false;
-      dialog.close();
-    });
+    button.addEventListener("click", () => closeDialog());
   }
-  kindInput.addEventListener("change", updateConditionalFields);
-  frequencyInput.addEventListener("change", updateConditionalFields);
-  autoGenerateInput.addEventListener("change", updateConditionalFields);
-  form.addEventListener("input", clearFormError);
+  kindInput.addEventListener("change", () => {
+    animateDialogResize(() => {
+      clearFormError();
+      updateConditionalFields();
+    });
+  });
+  frequencyInput.addEventListener("change", () => {
+    animateDialogResize(() => {
+      clearFormError();
+      updateConditionalFields();
+    });
+  });
+  autoGenerateInput.addEventListener("change", () => {
+    animateDialogResize(() => {
+      clearFormError();
+      updateConditionalFields();
+    });
+  });
+  form.addEventListener("input", () => {
+    if (!formError.hidden || !deleteConfirm.hidden) {
+      animateDialogResize(() => {
+        clearFormError();
+        resetDeleteConfirmation();
+      });
+    }
+  });
+
+  deleteTriggerButton.addEventListener("click", () => {
+    if (!editingId) {
+      return;
+    }
+    const current = templates.find((template) => template.id === editingId);
+    if (!current) {
+      return;
+    }
+    animateDialogResize(() => {
+      clearFormError();
+      deleteConfirmText.textContent = `Remover “${current.name}” dos compromissos fixos? Lançamentos já registrados serão mantidos.`;
+      deleteConfirm.hidden = false;
+      deleteTriggerButton.disabled = true;
+    });
+    deleteCancelButton.focus({ preventScroll: true });
+  });
+
+  deleteCancelButton.addEventListener("click", () => {
+    animateDialogResize(resetDeleteConfirmation);
+    deleteTriggerButton.focus({ preventScroll: true });
+  });
+
+  deleteConfirmButton.addEventListener("click", () => {
+    if (!editingId || dialog.classList.contains("is-closing")) {
+      return;
+    }
+    const targetId = editingId;
+    if (
+      commit(
+        templates.filter((current) => current.id !== targetId),
+        "Compromisso removido. Lançamentos já registrados foram mantidos.",
+      )
+    ) {
+      closeDialog();
+    }
+  });
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    clearFormError();
-    const template = readTemplate();
+    if (dialog.classList.contains("is-closing")) {
+      return;
+    }
+    const template = animateDialogResize(() => {
+      resetDeleteConfirmation();
+      clearFormError();
+      return readTemplate();
+    });
     if (!template) {
       return;
     }
@@ -717,22 +983,26 @@ export function initializeFixedTemplatesPage(
     if (
       commit(
         nextTemplates,
-        editingId
-          ? "Compromisso atualizado."
-          : "Compromisso cadastrado.",
+        editingId ? "Compromisso atualizado." : "Compromisso cadastrado.",
       )
     ) {
-      kindInput.disabled = false;
-      dialog.close();
+      closeDialog();
     }
   });
+
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) {
-      kindInput.disabled = false;
-      dialog.close();
+      closeDialog();
     }
   });
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeDialog();
+  });
   dialog.addEventListener("close", () => {
+    cancelPendingClose();
+    cancelHeightAnimation();
+    resetDeleteConfirmation();
     kindInput.disabled = false;
   });
 

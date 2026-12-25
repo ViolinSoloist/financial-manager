@@ -62,10 +62,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 9h8m-8 4h8m-8 4h5"/></svg>
           <span>Orçamentos</span>
         </a>
-        <a class="nav-link" href="#goals" data-route="goals">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m6-14H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6"/></svg>
-          <span>Metas</span>
-        </a>
         <a class="nav-link" href="#bills" data-route="bills">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-3.5-6 3.5zM9 8h6m-6 4h6"/></svg>
           <span>Mensalidades</span>
@@ -584,19 +580,6 @@
         </div>
       </section>
 
-      <section class="app-page placeholder-page" id="goals" data-page="goals" data-title="Metas" hidden>
-        <div class="page-wrap">
-          <header class="page-intro">
-            <div><p class="eyebrow">Planos financeiros</p><h1>Metas</h1><p class="intro-copy">Acompanhe objetivos e valores reservados para cada um.</p></div>
-          </header>
-          <article class="placeholder-content">
-            <span class="placeholder-number">04</span>
-            <h2>Metas serão adicionadas mais adiante.</h2>
-            <p>Os valores de demonstração do Início não são metas salvas.</p>
-          </article>
-        </div>
-      </section>
-
       <section class="app-page bills-page" id="bills" data-page="bills" data-title="Mensalidades" hidden>
         <div class="page-wrap">
           <header class="page-intro">
@@ -653,18 +636,21 @@
             </section>
           </div>
 
-          <dialog class="transaction-dialog" id="fixed-template-dialog" aria-labelledby="fixed-template-dialog-title">
+          <dialog class="transaction-dialog fixed-template-dialog" id="fixed-template-dialog" aria-labelledby="fixed-template-dialog-title">
             <form id="fixed-template-form">
               <header class="dialog-heading">
-                <div><p class="eyebrow">Novo compromisso</p><h2 id="fixed-template-dialog-title">Cadastrar compromisso</h2></div>
+                <div>
+                  <p class="eyebrow" id="fixed-template-dialog-eyebrow">Novo compromisso</p>
+                  <h2 id="fixed-template-dialog-title">Cadastrar compromisso</h2>
+                </div>
                 <button class="dialog-close" type="button" data-close-fixed-template-dialog aria-label="Fechar">×</button>
               </header>
               <div class="fixed-template-form-fields">
                 <label class="transaction-form-field" for="fixed-template-kind">
                   <span>Tipo de compromisso</span>
-                  <select id="fixed-template-kind" name="kind">
-                    <option value="subscription">Assinatura com débito automático</option>
-                    <option value="bill">Conta para pagar manualmente</option>
+                  <select id="fixed-template-kind" name="kind" required>
+                    <option value="subscription">Assinatura (débito automático)</option>
+                    <option value="bill">Conta (lançamento manual)</option>
                     <option value="fixed-income">Ganho fixo</option>
                     <option value="one-time-expense">Pagamento único</option>
                     <option value="one-time-income">Recebimento único</option>
@@ -672,61 +658,68 @@
                 </label>
                 <label class="transaction-form-field" for="fixed-template-name">
                   <span>Nome</span>
-                  <input id="fixed-template-name" name="name" type="text" maxlength="120" placeholder="Ex.: aluguel, salário, valor emprestado" required />
+                  <input id="fixed-template-name" name="name" type="text" maxlength="120" placeholder="Ex.: internet, aluguel, salário" autocomplete="off" required />
                 </label>
                 <label class="transaction-form-field" for="fixed-template-amount">
                   <span>Valor</span>
-                  <input id="fixed-template-amount" name="amount" type="text" inputmode="decimal" placeholder="R$ 0,00" required />
+                  <input id="fixed-template-amount" name="amount" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" required />
                 </label>
                 <label class="transaction-form-field" for="fixed-template-category" id="fixed-template-category-field">
                   <span>Categoria</span>
-                  <select id="fixed-template-category" name="categoryId"></select>
+                  <select id="fixed-template-category" name="categoryId" required></select>
                 </label>
                 <label class="transaction-form-field" for="fixed-template-frequency" id="fixed-template-frequency-field">
                   <span>Frequência</span>
                   <select id="fixed-template-frequency" name="frequency">
-                    <option value="monthly">Mensal</option>
-                    <option value="weekly">Semanal</option>
                     <option value="daily">Diária</option>
+                    <option value="weekly">Semanal</option>
+                    <option value="monthly" selected>Mensal</option>
                     <option value="semiannual">Semestral</option>
                     <option value="annual">Anual</option>
-                    <option value="custom">Outro intervalo</option>
+                    <option value="custom">Personalizada</option>
                   </select>
                 </label>
                 <label class="transaction-form-field" for="fixed-template-cycle-day" id="fixed-template-cycle-field">
                   <span>Dia do ciclo</span>
-                  <input id="fixed-template-cycle-day" name="cycleDay" type="number" min="1" max="31" value="1" />
+                  <input id="fixed-template-cycle-day" name="cycleDay" type="number" min="1" max="31" step="1" value="1" required />
                 </label>
                 <label class="transaction-form-field" for="fixed-template-interval" id="fixed-template-interval-field" hidden>
-                  <span>Intervalo</span>
-                  <input id="fixed-template-interval" name="interval" type="number" min="1" max="365" value="2" disabled />
+                  <span>A cada</span>
+                  <input id="fixed-template-interval" name="interval" type="number" min="1" max="365" step="1" value="2" disabled />
                 </label>
                 <label class="transaction-form-field" for="fixed-template-unit" id="fixed-template-unit-field" hidden>
-                  <span>Unidade do intervalo</span>
+                  <span>Unidade</span>
                   <select id="fixed-template-unit" name="unit" disabled>
                     <option value="days">Dias</option>
                     <option value="weeks">Semanas</option>
-                    <option value="months">Meses</option>
+                    <option value="months" selected>Meses</option>
                   </select>
                 </label>
                 <label class="transaction-form-field" for="fixed-template-expires-on" id="fixed-template-expires-field" hidden>
-                  <span>Validade até</span>
+                  <span>Validade</span>
                   <input id="fixed-template-expires-on" name="expiresOn" type="date" disabled />
                 </label>
                 <label class="transaction-form-field" for="fixed-template-due-on" id="fixed-template-due-field" hidden>
-                  <span>Data de vencimento / recebimento</span>
+                  <span>Data prevista / vencimento</span>
                   <input id="fixed-template-due-on" name="dueOn" type="date" disabled />
                 </label>
-                <label class="transaction-form-field fixed-template-automatic" for="fixed-template-auto-generate" id="fixed-template-auto-field" hidden>
+                <label class="fixed-template-automatic" for="fixed-template-auto-generate" id="fixed-template-auto-field" hidden>
                   <input id="fixed-template-auto-generate" name="autoGenerate" type="checkbox" checked disabled />
-                  <span>Adicionar automaticamente nos lançamentos em cada ciclo</span>
+                  <span>Lançar automaticamente como recebido em cada ciclo</span>
                 </label>
               </div>
-              <p class="transaction-form-note" id="fixed-template-form-note">A assinatura será lançada automaticamente na data de cada ciclo.</p>
+              <p class="transaction-form-note" id="fixed-template-form-note"></p>
               <p class="transaction-form-error" id="fixed-template-form-error" role="alert" hidden></p>
-              <footer class="dialog-actions">
-                <button class="dialog-cancel" type="button" data-close-fixed-template-dialog>Cancelar</button>
-                <button class="add-transaction" type="submit">Salvar compromisso</button>
+              <div class="budget-delete-confirm" id="fixed-template-delete-confirm" role="alert" hidden>
+                <p id="fixed-template-delete-confirm-text"></p>
+                <div class="budget-delete-confirm-actions">
+                  <button class="entry-action" type="button" id="fixed-template-delete-cancel">Manter</button>
+                  <button class="entry-action budget-delete-danger" type="button" id="fixed-template-delete-confirm-btn">Sim, remover</button>
+                </div>
+              </div>
+              <footer class="dialog-actions budget-dialog-actions">
+                <button class="entry-action remove-action budget-delete-trigger" type="button" id="fixed-template-delete-trigger" hidden>Remover</button>
+                <button class="add-transaction budget-submit-button" type="submit" id="fixed-template-submit">Salvar compromisso</button>
               </footer>
             </form>
           </dialog>
@@ -762,27 +755,67 @@
             </section>
           </div>
           <p class="asset-disclaimer">Os rendimentos são calculados apenas pela diferença entre principal e valor atual que você informar. A taxa anual é registrada para consulta e não gera estimativas.</p>
-          <dialog class="transaction-dialog" id="asset-dialog" aria-labelledby="asset-dialog-title">
+          
+          <dialog class="transaction-dialog asset-dialog" id="asset-dialog" aria-labelledby="asset-dialog-title">
             <form id="asset-form">
               <header class="dialog-heading">
-                <div><p class="eyebrow">Patrimônio financeiro</p><h2 id="asset-dialog-title">Cadastrar valor</h2></div>
+                <div>
+                  <p class="eyebrow" id="asset-dialog-eyebrow">Patrimônio financeiro</p>
+                  <h2 id="asset-dialog-title">Cadastrar valor</h2>
+                </div>
                 <button class="dialog-close" type="button" data-close-asset-dialog aria-label="Fechar">×</button>
               </header>
+              
               <div class="transaction-fields">
-                <label class="transaction-form-field" for="asset-kind"><span>Tipo</span><select id="asset-kind" name="kind"><option value="reserve">Reserva de emergência</option><option value="investment">Investimento</option></select></label>
-                <label class="transaction-form-field" for="asset-name"><span>Nome</span><input id="asset-name" name="name" type="text" maxlength="120" placeholder="Ex.: CDB, reserva imediata" required /></label>
-                <label class="transaction-form-field" for="asset-institution"><span>Instituição</span><input id="asset-institution" name="institution" type="text" maxlength="120" placeholder="Ex.: banco ou corretora" required /></label>
-                <label class="transaction-form-field" for="asset-principal"><span>Principal / valor aportado</span><input id="asset-principal" name="principal" type="text" inputmode="decimal" placeholder="R$ 0,00" required /></label>
-                <label class="transaction-form-field" for="asset-current-value"><span>Valor atual</span><input id="asset-current-value" name="currentValue" type="text" inputmode="decimal" placeholder="R$ 0,00" required /></label>
-                <label class="transaction-form-field" for="asset-updated-on"><span>Data deste saldo</span><input id="asset-updated-on" name="updatedOn" type="date" required /></label>
-                <label class="transaction-form-field" for="asset-annual-rate"><span>Taxa anual contratada (opcional)</span><input id="asset-annual-rate" name="annualRate" type="text" inputmode="decimal" placeholder="Ex.: 10,50%" /></label>
-                <label class="transaction-form-field asset-restricted-field" for="asset-restricted" id="asset-restricted-field"><input id="asset-restricted" name="restricted" type="checkbox" /><span>Valor reservado e não disponível para gastos comuns</span></label>
+                <label class="transaction-form-field" for="asset-kind">
+                  <span>Tipo</span>
+                  <select id="asset-kind" name="kind" required>
+                    <option value="reserve">Reserva de emergência</option>
+                    <option value="investment">Investimento</option>
+                  </select>
+                </label>
+                <label class="transaction-form-field" for="asset-name">
+                  <span>Nome</span>
+                  <input id="asset-name" name="name" type="text" maxlength="120" placeholder="Ex.: CDB liquidez diária" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="asset-institution">
+                  <span>Instituição</span>
+                  <input id="asset-institution" name="institution" type="text" maxlength="120" placeholder="Ex.: banco ou corretora" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="asset-principal">
+                  <span>Principal aplicado</span>
+                  <input id="asset-principal" name="principal" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="asset-current-value">
+                  <span>Valor atual</span>
+                  <input id="asset-current-value" name="currentValue" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="asset-updated-on">
+                  <span>Data do saldo</span>
+                  <input id="asset-updated-on" name="updatedOn" type="date" required />
+                </label>
+                <label class="transaction-form-field" for="asset-annual-rate">
+                  <span>Taxa anual (%) <small>(opcional)</small></span>
+                  <input id="asset-annual-rate" name="annualRate" type="text" inputmode="decimal" placeholder="Ex.: 12,50" autocomplete="off" />
+                </label>
+                <label class="asset-restricted-field" for="asset-restricted" id="asset-restricted-field">
+                  <input id="asset-restricted" name="restricted" type="checkbox" />
+                  <span>Protegida para emergências (valor restrito)</span>
+                </label>
               </div>
-              <p class="transaction-form-note">Atualize manualmente o saldo para registrar a valorização. A taxa informada não é usada para estimar ganhos futuros.</p>
+              <p class="transaction-form-note">Os rendimentos são calculados apenas pela diferença entre principal e valor atual informado.</p>
               <p class="transaction-form-error" id="asset-form-error" role="alert" hidden></p>
-              <footer class="dialog-actions">
-                <button class="dialog-cancel" type="button" data-close-asset-dialog>Cancelar</button>
-                <button class="add-transaction" type="submit">Salvar valor</button>
+
+              <div class="budget-delete-confirm" id="asset-delete-confirm" role="alert" hidden>
+                <p id="asset-delete-confirm-text"></p>
+                <div class="budget-delete-confirm-actions">
+                  <button class="entry-action" type="button" id="asset-delete-cancel">Manter</button>
+                  <button class="entry-action budget-delete-danger" type="button" id="asset-delete-confirm-btn">Sim, remover</button>
+                </div>
+              </div>
+              <footer class="dialog-actions budget-dialog-actions">
+                <button class="entry-action remove-action budget-delete-trigger" type="button" id="asset-delete-trigger" hidden>Remover</button>
+                <button class="add-transaction budget-submit-button" type="submit" id="asset-submit">Salvar valor</button>
               </footer>
             </form>
           </dialog>
@@ -845,7 +878,6 @@
           </header>
           <nav class="more-links" aria-label="Outras áreas">
             <a class="more-link-card" href="#budgets" data-route="budgets"><strong>Orçamentos</strong><span>Limites por categoria</span></a>
-            <a class="more-link-card" href="#goals" data-route="goals"><strong>Metas</strong><span>Objetivos financeiros</span></a>
             <a class="more-link-card" href="#bills" data-route="bills"><strong>Mensalidades</strong><span>Contas, assinaturas e recorrentes</span></a>
           <a class="more-link-card" href="#assets" data-route="assets"><strong>Investimentos</strong><span>Reserva e patrimônio protegido</span></a>
             <a class="more-link-card" href="#settings" data-route="settings"><strong>Configurações</strong><span>Preferências pessoais</span></a>

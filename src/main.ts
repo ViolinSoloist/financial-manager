@@ -62,8 +62,6 @@ const legacyMigrateButton =
   requiredElement<HTMLButtonElement>("#legacy-migrate");
 const legacySkipButton =
   requiredElement<HTMLButtonElement>("#legacy-skip");
-const localDataNote =
-  requiredElement<HTMLElement>("#transaction-local-note");
 const greetingName = requiredElement<HTMLElement>("#greeting-name");
 const greetingDate = requiredElement<HTMLElement>("#greeting-date");
 
