@@ -440,7 +440,6 @@ export function initializeFixedTemplatesPage(
 
   let templates: FixedEntryTemplate[] = [];
   let transactionEntries: FinancialEntry[] = [];
-  let suppressedAutomaticOccurrenceIds: string[] = [];
   let available = true;
   let transactionsAvailable = true;
   let fixedStorageMessage: string | null = null;
@@ -837,7 +836,6 @@ export function initializeFixedTemplatesPage(
     try {
       const state = loadTransactionState(storage);
       transactionEntries = state.entries;
-      suppressedAutomaticOccurrenceIds = state.suppressedAutomaticOccurrenceIds;
       transactionsAvailable = true;
       transactionStorageMessage = null;
       syncStorageErrorBanner();
@@ -967,7 +965,6 @@ export function initializeFixedTemplatesPage(
     }
 
     transactionEntries = remainingEntries;
-    suppressedAutomaticOccurrenceIds = nextSuppressions;
     feedback.textContent = `“${template.name}” voltou para pendente e foi removido de Transações.`;
     feedback.hidden = false;
     renderTemplates();
@@ -1036,7 +1033,6 @@ export function initializeFixedTemplatesPage(
     }
 
     transactionEntries = nextEntries;
-    suppressedAutomaticOccurrenceIds = nextSuppressions;
     const actionLabel = isIncome ? "recebido" : "pago";
     const whenText = formatDateAndTime(settledDate, settledTime);
     feedback.textContent =
