@@ -1,6 +1,5 @@
 import { calculatePeriodTotals } from "./domain/calculations";
 import {
-  classificationFlows,
   compareWithPreviousMonth,
   expensesByCategory,
   financialInsights,
@@ -9,7 +8,6 @@ import {
 } from "./domain/analytics";
 import type { AnalyticsMonthOption } from "./domain/analytics";
 import type { DateRange } from "./domain/date-range";
-import { formatDueCountdown } from "./domain/dates";
 import { dashboardPeriodRange } from "./dashboard-periods";
 import { addMoney, formatMoney, moneyFromCents } from "./domain/money";
 import type {
@@ -27,6 +25,8 @@ import {
 } from "./storage/transaction-repository";
 import type { KeyValueStorage } from "./storage/transaction-repository";
 
+type MoneyCents = ReturnType<typeof moneyFromCents>;
+
 interface ActivePeriodContext {
   readonly availableMonths: readonly AnalyticsMonthOption[];
   readonly selectedOption: AnalyticsMonthOption | null;
@@ -35,6 +35,54 @@ interface ActivePeriodContext {
   readonly isCurrent: boolean;
   readonly periodCaption: string;
 }
+
+interface DonutSliceInput {
+  readonly label: string;
+  readonly amountCents: MoneyCents;
+}
+
+interface DonutSlice {
+  readonly label: string;
+  readonly amountCents: MoneyCents;
+  readonly percentageText: string;
+  readonly color: string;
+  readonly isGrouped: boolean;
+  readonly groupedCount: number;
+  readonly groupedLabels: readonly string[];
+}
+
+interface DonutWidgetElements {
+  readonly eyebrow: HTMLElement;
+  readonly headerTotal: HTMLElement;
+  readonly content: HTMLElement;
+  readonly donut: HTMLElement;
+  readonly donutTotal: HTMLElement;
+  readonly list: HTMLUListElement;
+  readonly groupedNote: HTMLElement;
+  readonly empty: HTMLElement;
+}
+
+const MAX_DONUT_SLICES = 6;
+
+const EXPENSE_DONUT_PALETTE = [
+  "#7A241E",
+  "#A83B32",
+  "#C95A4E",
+  "#DB8378",
+  "#E9ABA3",
+  "#F0CEC9",
+] as const;
+const EXPENSE_OTHER_COLOR = "#A89795";
+
+const INCOME_DONUT_PALETTE = [
+  "#124D38",
+  "#1B6B4F",
+  "#2F8A68",
+  "#58A889",
+  "#8BC5AE",
+  "#B7DDD0",
+] as const;
+const INCOME_OTHER_COLOR = "#8FA69D";
 
 function requiredElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -49,18 +97,6 @@ function localToday(): LocalDate {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function dateLabel(date: LocalDate): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
-    .format(new Date(Date.UTC(year, month - 1, day)))
-    .replace(/\./g, "");
-}
-
 function chartMonthLabel(month: LocalDate): string {
   const [year, monthNumber] = month.split("-").map(Number);
   const name = new Intl.DateTimeFormat("pt-BR", {
@@ -72,28 +108,193 @@ function chartMonthLabel(month: LocalDate): string {
   return `${name}/${String(year).slice(-2)}`;
 }
 
-function amountOf(
-  entries: readonly FinancialEntry[],
-): ReturnType<typeof moneyFromCents> {
-  return entries.reduce(
-    (total, entry) => addMoney(total, entry.amountCents),
+function normalizeLabelKey(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+}
+
+function formatSlicePercent(amountCents: number, totalCents: number): string {
+  if (totalCents <= 0 || amountCents <= 0) {
+    return "0%";
+  }
+  const percentage = (amountCents / totalCents) * 100;
+  if (percentage < 1) {
+    return "<1%";
+  }
+  return `${Math.round(percentage)}%`;
+}
+
+function buildConicGradient(
+  slices: readonly DonutSlice[],
+  totalCents: number,
+): string {
+  if (totalCents <= 0 || slices.length === 0) {
+    return "var(--bg-subtle)";
+  }
+  let cursor = 0;
+  const stops = slices.map((slice, index) => {
+    const start = cursor;
+    const isLast = index === slices.length - 1;
+    const end = isLast
+      ? 100
+      : Math.min(100, start + (slice.amountCents / totalCents) * 100);
+    cursor = end;
+    return `${slice.color} ${start.toFixed(4)}% ${end.toFixed(4)}%`;
+  });
+  return `conic-gradient(${stops.join(", ")})`;
+}
+
+function buildDonutSlices(
+  items: readonly DonutSliceInput[],
+  palette: readonly string[],
+  otherColor: string,
+  fallbackOtherLabel: string,
+): {
+  readonly slices: DonutSlice[];
+  readonly totalCents: MoneyCents;
+  readonly groupedCount: number;
+  readonly groupedLabel: string;
+} {
+  const sorted = items
+    .filter((item) => item.amountCents > 0)
+    .sort(
+      (first, second) =>
+        second.amountCents - first.amountCents ||
+        first.label.localeCompare(second.label, "pt-BR"),
+    );
+
+  const totalCents = sorted.reduce(
+    (sum, item) => addMoney(sum, item.amountCents),
     moneyFromCents(0),
   );
+
+  if (sorted.length === 0) {
+    return {
+      slices: [],
+      totalCents,
+      groupedCount: 0,
+      groupedLabel: "Outros",
+    };
+  }
+
+  if (sorted.length <= MAX_DONUT_SLICES) {
+    return {
+      slices: sorted.map((item, index) => ({
+        label: item.label,
+        amountCents: item.amountCents,
+        percentageText: formatSlicePercent(item.amountCents, totalCents),
+        color: palette[index % palette.length],
+        isGrouped: false,
+        groupedCount: 0,
+        groupedLabels: [],
+      })),
+      totalCents,
+      groupedCount: 0,
+      groupedLabel: "Outros",
+    };
+  }
+
+  const head = sorted.slice(0, MAX_DONUT_SLICES - 1);
+  const tail = sorted.slice(MAX_DONUT_SLICES - 1);
+  const hasOutrosInHead = head.some(
+    (item) => normalizeLabelKey(item.label) === "outros",
+  );
+  const groupedLabel = hasOutrosInHead ? fallbackOtherLabel : "Outros";
+  const tailTotalCents = tail.reduce(
+    (sum, item) => addMoney(sum, item.amountCents),
+    moneyFromCents(0),
+  );
+
+  const slices: DonutSlice[] = head.map((item, index) => ({
+    label: item.label,
+    amountCents: item.amountCents,
+    percentageText: formatSlicePercent(item.amountCents, totalCents),
+    color: palette[index % palette.length],
+    isGrouped: false,
+    groupedCount: 0,
+    groupedLabels: [],
+  }));
+
+  slices.push({
+    label: `${groupedLabel} (${tail.length})`,
+    amountCents: tailTotalCents,
+    percentageText: formatSlicePercent(tailTotalCents, totalCents),
+    color: otherColor,
+    isGrouped: true,
+    groupedCount: tail.length,
+    groupedLabels: tail.map((item) => item.label),
+  });
+
+  return {
+    slices,
+    totalCents,
+    groupedCount: tail.length,
+    groupedLabel,
+  };
 }
 
-function linkedTemplate(
-  templates: readonly FixedEntryTemplate[],
-  entry: FinancialEntry,
-): FixedEntryTemplate | undefined {
-  return entry.fixedTemplateId
-    ? templates.find((template) => template.id === entry.fixedTemplateId)
-    : undefined;
+function incomeSourcesByOrigin(
+  entries: readonly FinancialEntry[],
+  range: DateRange,
+): DonutSliceInput[] {
+  const buckets = new Map<
+    string,
+    {
+      label: string;
+      dominantAmount: number;
+      amountCents: MoneyCents;
+    }
+  >();
+
+  for (const entry of entries) {
+    if (
+      entry.direction !== "income" ||
+      entry.status !== "settled" ||
+      entry.date < range.startOn ||
+      entry.date > range.endOn ||
+      entry.amountCents <= 0
+    ) {
+      continue;
+    }
+
+    const cleaned = entry.description.trim().replace(/\s+/g, " ");
+    const displayLabel = cleaned || "Sem identificação";
+    const key = normalizeLabelKey(displayLabel);
+    const existing = buckets.get(key);
+
+    if (!existing) {
+      buckets.set(key, {
+        label: displayLabel,
+        dominantAmount: entry.amountCents,
+        amountCents: entry.amountCents,
+      });
+      continue;
+    }
+
+    existing.amountCents = addMoney(existing.amountCents, entry.amountCents);
+    if (entry.amountCents > existing.dominantAmount) {
+      existing.label = displayLabel;
+      existing.dominantAmount = entry.amountCents;
+    }
+  }
+
+  return Array.from(buckets.values())
+    .map((bucket) => ({
+      label: bucket.label,
+      amountCents: bucket.amountCents,
+    }))
+    .sort(
+      (first, second) =>
+        second.amountCents - first.amountCents ||
+        first.label.localeCompare(second.label, "pt-BR"),
+    );
 }
 
-function comparePeriodTotals(
-  current: ReturnType<typeof moneyFromCents>,
-  previous: ReturnType<typeof moneyFromCents>,
-): string {
+function comparePeriodTotals(current: MoneyCents, previous: MoneyCents): string {
   if (current === previous) {
     return "Sem variação";
   }
@@ -113,45 +314,46 @@ export function initializeAnalyticsPage(
   const incomeTotal = requiredElement<HTMLElement>("#analytics-income-total");
   const expenseTotal = requiredElement<HTMLElement>("#analytics-expense-total");
   const netTotal = requiredElement<HTMLElement>("#analytics-net-total");
-  const pendingExpenseTotal = requiredElement<HTMLElement>(
-    "#analytics-pending-expense-total",
-  );
-  const pendingIncomeTotal = requiredElement<HTMLElement>(
-    "#analytics-pending-income-total",
-  );
-  const pendingCount = requiredElement<HTMLElement>("#analytics-pending-count");
   const incomePeriod = requiredElement<HTMLElement>("#analytics-income-period");
   const expensePeriod = requiredElement<HTMLElement>("#analytics-expense-period");
   const rangeButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-analytics-months]"),
   );
-  const trendCaption = requiredElement<HTMLElement>("#analytics-trend-caption",);
-  const monthlyChart = requiredElement<SVGSVGElement>("#analytics-month-chart",);
-  const monthlyChartEmpty = requiredElement<HTMLElement>("#analytics-month-chart-empty",);
-  const categoryTotal = requiredElement<HTMLElement>("#analytics-category-total",);
-  const categoryList = requiredElement<HTMLElement>("#analytics-category-list",);
-  const categoryWidget = requiredElement<HTMLElement>("#analytics-category-widget",);
-  const categoryExpand = requiredElement<HTMLButtonElement>("#analytics-category-expand",);
-  const categoryEmpty = requiredElement<HTMLElement>("#analytics-category-empty",);
-  const categoryEyebrow = requiredElement<HTMLElement>("#analytics-category-eyebrow",);
-  const classificationEyebrow = requiredElement<HTMLElement>("#analytics-classification-eyebrow",);
-  const comparisonEyebrow = requiredElement<HTMLElement>("#analytics-comparison-eyebrow",);
-  const classificationList = requiredElement<HTMLElement>("#analytics-classification-list",);
-  const classificationWidget = requiredElement<HTMLElement>("#analytics-classification-widget",);
-  const classificationExpand = requiredElement<HTMLButtonElement>("#analytics-classification-expand",);
-  const classificationEmpty = requiredElement<HTMLElement>("#analytics-classification-empty",);
-  const comparisonList = requiredElement<HTMLElement>("#analytics-comparison",);
-  const comparisonEmpty = requiredElement<HTMLElement>("#analytics-comparison-empty",);
+  const trendCaption = requiredElement<HTMLElement>("#analytics-trend-caption");
+  const monthlyChart = requiredElement<SVGSVGElement>("#analytics-month-chart");
+  const monthlyChartEmpty = requiredElement<HTMLElement>("#analytics-month-chart-empty");
+
+  const expenseDonut: DonutWidgetElements = {
+    eyebrow: requiredElement<HTMLElement>("#analytics-category-eyebrow"),
+    headerTotal: requiredElement<HTMLElement>("#analytics-category-total"),
+    content: requiredElement<HTMLElement>("#analytics-category-content"),
+    donut: requiredElement<HTMLElement>("#analytics-category-donut"),
+    donutTotal: requiredElement<HTMLElement>("#analytics-category-donut-total"),
+    list: requiredElement<HTMLUListElement>("#analytics-category-list"),
+    groupedNote: requiredElement<HTMLElement>("#analytics-category-grouped-note"),
+    empty: requiredElement<HTMLElement>("#analytics-category-empty"),
+  };
+
+  const incomeDonut: DonutWidgetElements = {
+    eyebrow: requiredElement<HTMLElement>("#analytics-income-source-eyebrow"),
+    headerTotal: requiredElement<HTMLElement>("#analytics-income-source-total"),
+    content: requiredElement<HTMLElement>("#analytics-income-source-content"),
+    donut: requiredElement<HTMLElement>("#analytics-income-source-donut"),
+    donutTotal: requiredElement<HTMLElement>("#analytics-income-source-donut-total"),
+    list: requiredElement<HTMLUListElement>("#analytics-income-source-list"),
+    groupedNote: requiredElement<HTMLElement>("#analytics-income-source-grouped-note"),
+    empty: requiredElement<HTMLElement>("#analytics-income-source-empty"),
+  };
+
+  const comparisonEyebrow = requiredElement<HTMLElement>("#analytics-comparison-eyebrow");
+  const comparisonList = requiredElement<HTMLElement>("#analytics-comparison");
+  const comparisonEmpty = requiredElement<HTMLElement>("#analytics-comparison-empty");
   const fixedIncome = requiredElement<HTMLElement>("#analytics-fixed-income");
   const fixedExpense = requiredElement<HTMLElement>("#analytics-fixed-expense");
   const fixedNet = requiredElement<HTMLElement>("#analytics-fixed-net");
-  const pendingDetailExpenseTotal = requiredElement<HTMLElement>("#analytics-pending-detail-expense-total",);
-  const pendingDetailIncomeTotal = requiredElement<HTMLElement>("#analytics-pending-detail-income-total",);
-  const pendingList = requiredElement<HTMLElement>("#analytics-pending-list");
-  const pendingEmpty = requiredElement<HTMLElement>("#analytics-pending-empty");
-  const insightsList = requiredElement<HTMLUListElement>("#analytics-insights-list",);
+  const insightsList = requiredElement<HTMLUListElement>("#analytics-insights-list");
 
-  // Month selector inserted dynamically without requiring index.html edits.
+  // Month selector inserted dynamically without requiring extra markup in index.html.
   const monthToolbar = document.createElement("div");
   monthToolbar.className = "analytics-month-toolbar";
   monthToolbar.hidden = true;
@@ -194,49 +396,6 @@ export function initializeAnalyticsPage(
   let monthsToShow = 6;
   let selectedMonthKey: string | null = null;
   let renderedMonthSignature = "";
-  let categoriesExpanded = false;
-  let classificationExpanded = false;
-  const widgetResizeAnimations = new WeakMap<HTMLElement, Animation>();
-
-  function animateWidgetResize(
-    widget: HTMLElement,
-    update: () => void,
-  ): void {
-    widgetResizeAnimations.get(widget)?.cancel();
-    widgetResizeAnimations.delete(widget);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      update();
-      return;
-    }
-
-    const startingHeight = widget.getBoundingClientRect().height;
-    update();
-    const endingHeight = widget.getBoundingClientRect().height;
-    if (Math.abs(endingHeight - startingHeight) < 1) {
-      return;
-    }
-
-    const animation = widget.animate(
-      [
-        { height: `${startingHeight}px`, overflow: "hidden" },
-        { height: `${endingHeight}px`, overflow: "hidden" },
-      ],
-      {
-        duration: 260,
-        easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
-      },
-    );
-    widgetResizeAnimations.set(widget, animation);
-    animation.addEventListener(
-      "finish",
-      () => {
-        if (widgetResizeAnimations.get(widget) === animation) {
-          widgetResizeAnimations.delete(widget);
-        }
-      },
-      { once: true },
-    );
-  }
 
   function currentTemplates(): FixedEntryTemplate[] {
     return [
@@ -341,6 +500,111 @@ export function initializeAnalyticsPage(
     }
   }
 
+  function renderDonutWidget(
+    elements: DonutWidgetElements,
+    items: readonly DonutSliceInput[],
+    config: {
+      readonly eyebrowText: string;
+      readonly emptyText: string;
+      readonly ariaTitle: string;
+      readonly palette: readonly string[];
+      readonly otherColor: string;
+      readonly fallbackOtherLabel: string;
+      readonly unitPlural: string;
+    },
+  ): void {
+    elements.eyebrow.textContent = config.eyebrowText;
+    elements.empty.textContent = config.emptyText;
+
+    if (!entriesAvailable) {
+      elements.headerTotal.textContent = "—";
+      elements.donutTotal.textContent = "—";
+      elements.donut.style.background = "";
+      elements.donut.setAttribute("aria-label", `${config.ariaTitle}: dados indisponíveis.`);
+      elements.list.replaceChildren();
+      elements.content.hidden = true;
+      elements.groupedNote.hidden = true;
+      elements.empty.hidden = true;
+      return;
+    }
+
+    const { slices, totalCents, groupedCount, groupedLabel } = buildDonutSlices(
+      items,
+      config.palette,
+      config.otherColor,
+      config.fallbackOtherLabel,
+    );
+    const totalText = formatMoney(totalCents);
+    elements.headerTotal.textContent = totalText;
+    elements.donutTotal.textContent = totalText;
+
+    if (slices.length === 0) {
+      elements.donut.style.background = "";
+      elements.donut.setAttribute("aria-label", config.emptyText);
+      elements.list.replaceChildren();
+      elements.content.hidden = true;
+      elements.groupedNote.hidden = true;
+      elements.empty.hidden = false;
+      return;
+    }
+
+    elements.donut.style.background = buildConicGradient(slices, totalCents);
+    const ariaSummary = slices
+      .map(
+        (slice) =>
+          `${slice.label} ${slice.percentageText} (${formatMoney(slice.amountCents)})`,
+      )
+      .join(", ");
+    elements.donut.setAttribute(
+      "aria-label",
+      `${config.ariaTitle}: ${ariaSummary}. Total ${totalText}.`,
+    );
+
+    elements.list.replaceChildren(
+      ...slices.map((slice) => {
+        const item = document.createElement("li");
+        item.className = "analytics-donut-item";
+        if (slice.isGrouped) {
+          item.title = `${slice.label}: ${slice.groupedLabels.join(", ")}`;
+        } else {
+          item.title = slice.label;
+        }
+
+        const labelWrap = document.createElement("span");
+        labelWrap.className = "analytics-donut-label";
+        const dot = document.createElement("i");
+        dot.className = "analytics-donut-dot";
+        dot.style.backgroundColor = slice.color;
+        dot.setAttribute("aria-hidden", "true");
+        const name = document.createElement("span");
+        name.className = "analytics-donut-name";
+        name.textContent = slice.label;
+        labelWrap.append(dot, name);
+
+        const amount = document.createElement("strong");
+        amount.className = "analytics-donut-amount";
+        amount.textContent = formatMoney(slice.amountCents);
+
+        const percent = document.createElement("small");
+        percent.className = "analytics-donut-percent";
+        percent.textContent = slice.percentageText;
+
+        item.append(labelWrap, amount, percent);
+        return item;
+      }),
+    );
+
+    if (groupedCount > 0) {
+      elements.groupedNote.textContent = `As ${MAX_DONUT_SLICES - 1} maiores ${config.unitPlural} aparecem separadas; as ${groupedCount} restantes estão somadas em ${groupedLabel}.`;
+      elements.groupedNote.hidden = false;
+    } else {
+      elements.groupedNote.hidden = true;
+    }
+
+    elements.content.hidden = false;
+    elements.empty.hidden = true;
+  }
+
   function refreshData(): void {
     const errors: string[] = [];
     try {
@@ -376,15 +640,7 @@ export function initializeAnalyticsPage(
         entry.date <= context.range.endOn,
     );
     const monthTotals = calculatePeriodTotals(monthEntries);
-    const pendingEntries = entries.filter(
-      (entry) => entry.status === "pending",
-    );
-    const pendingOutgoings = pendingEntries.filter(
-      (entry) => entry.direction === "expense",
-    );
-    const pendingIncomes = pendingEntries.filter(
-      (entry) => entry.direction === "income",
-    );
+
     incomeTotal.textContent = entriesAvailable
       ? formatMoney(monthTotals.incomeCents)
       : "—";
@@ -394,17 +650,6 @@ export function initializeAnalyticsPage(
     netTotal.textContent = entriesAvailable
       ? formatMoney(monthTotals.netCashFlowCents)
       : "—";
-    pendingExpenseTotal.textContent = entriesAvailable
-      ? formatMoney(amountOf(pendingOutgoings))
-      : "—";
-    pendingIncomeTotal.textContent = entriesAvailable
-      ? formatMoney(amountOf(pendingIncomes))
-      : "—";
-    pendingCount.textContent = entriesAvailable
-      ? pendingEntries.length === 0
-        ? "Nenhum lançamento pendente"
-        : `${pendingEntries.length} lançamento${pendingEntries.length === 1 ? "" : "s"} pendente${pendingEntries.length === 1 ? "" : "s"}`
-      : "Dados indisponíveis";
     incomePeriod.textContent = context.periodCaption;
     expensePeriod.textContent = context.periodCaption;
     summaryGrid?.setAttribute(
@@ -415,11 +660,10 @@ export function initializeAnalyticsPage(
     );
 
     renderMonthlyChart(today, context, animateChart);
-    renderCategories(context);
-    renderClassification(context);
+    renderExpensesDonut(context);
+    renderIncomeSourcesDonut(context);
     renderComparison(context);
     renderExpectedFixedTotals(today);
-    renderPendingItems();
     renderInsights(context);
   }
 
@@ -452,8 +696,8 @@ export function initializeAnalyticsPage(
         `O mês selecionado (${context.selectedOption.shortLabel}) está fora da janela de ${monthsToShow} meses.`,
       );
     }
-    captionParts.push("Lançamentos pendentes não entram.");
-    trendCaption.textContent = `Linhas com pontos mostram entradas, saídas e saldo líquido. ${captionParts.join(" ")}`;
+    captionParts.push("Valores em aberto ficam em Mensalidades.");
+    trendCaption.textContent = `Linhas com pontos mostram entradas, despesas e saldo líquido. ${captionParts.join(" ")}`;
 
     renderPointLineChart(
       monthlyChart,
@@ -466,7 +710,7 @@ export function initializeAnalyticsPage(
         },
         {
           id: "expense",
-          label: "Saídas",
+          label: "Despesas",
           values: flows.map((flow) => flow.expenseCents),
         },
         {
@@ -482,113 +726,49 @@ export function initializeAnalyticsPage(
     monthlyChartEmpty.hidden = hasMovements || !entriesAvailable;
   }
 
-  function renderCategories(context: ActivePeriodContext): void {
+  function renderExpensesDonut(context: ActivePeriodContext): void {
     const monthLabelText = context.selectedOption?.label;
-    categoryEyebrow.textContent =
-      context.isCurrent || !monthLabelText
-        ? "Saídas pagas neste mês"
-        : `Saídas pagas · ${monthLabelText}`;
-    categoryEmpty.textContent =
-      context.isCurrent || !monthLabelText
-        ? "Nenhuma saída paga neste mês."
-        : `Nenhuma saída paga em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`;
+    const items = expensesByCategory(entries, context.range).map((category) => ({
+      label: category.label,
+      amountCents: category.amountCents,
+    }));
 
-    const categories = expensesByCategory(entries, context.range);
-    const total = categories.reduce(
-      (sum, category) => addMoney(sum, category.amountCents),
-      moneyFromCents(0),
-    );
-    categoryTotal.textContent = formatMoney(total);
-    if (categories.length <= 3) {
-      categoriesExpanded = false;
-    }
-    categoryList.replaceChildren(
-      ...categories
-        .slice(0, categoriesExpanded ? categories.length : 3)
-        .map((category) => {
-          const item = document.createElement("li");
-          const heading = document.createElement("div");
-          heading.className = "analytics-category-heading";
-          const label = document.createElement("span");
-          label.textContent = category.label;
-          const amount = document.createElement("strong");
-          amount.textContent = formatMoney(category.amountCents);
-          heading.append(label, amount);
-          const track = document.createElement("span");
-          track.className = "analytics-progress-track";
-          const progress = document.createElement("span");
-          progress.className = "analytics-progress expense-progress";
-          progress.style.width = `${category.percentage}%`;
-          track.append(progress);
-          const percent = document.createElement("small");
-          percent.textContent = `${category.percentage}% do total`;
-          item.append(heading, track, percent);
-          return item;
-        }),
-    );
-    const hasExpenses = categories.length > 0;
-    categoryList.hidden = !hasExpenses;
-    categoryExpand.hidden = categories.length <= 3 || !entriesAvailable;
-    categoryExpand.textContent = categoriesExpanded
-      ? "Mostrar menos"
-      : "Ver todas as categorias";
-    categoryExpand.setAttribute("aria-expanded", String(categoriesExpanded));
-    categoryEmpty.hidden = hasExpenses || !entriesAvailable;
+    renderDonutWidget(expenseDonut, items, {
+      eyebrowText:
+        context.isCurrent || !monthLabelText
+          ? "Despesas pagas neste mês"
+          : `Despesas pagas · ${monthLabelText}`,
+      emptyText:
+        context.isCurrent || !monthLabelText
+          ? "Nenhuma despesa paga neste mês."
+          : `Nenhuma despesa paga em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`,
+      ariaTitle: "Distribuição das despesas por categoria",
+      palette: EXPENSE_DONUT_PALETTE,
+      otherColor: EXPENSE_OTHER_COLOR,
+      fallbackOtherLabel: "Demais categorias",
+      unitPlural: "categorias",
+    });
   }
 
-  function renderClassification(context: ActivePeriodContext): void {
+  function renderIncomeSourcesDonut(context: ActivePeriodContext): void {
     const monthLabelText = context.selectedOption?.label;
-    classificationEyebrow.textContent =
-      context.isCurrent || !monthLabelText
-        ? "Movimentações realizadas neste mês"
-        : `Movimentações realizadas · ${monthLabelText}`;
-    classificationEmpty.textContent =
-      context.isCurrent || !monthLabelText
-        ? "Nenhuma movimentação realizada neste mês."
-        : `Nenhuma movimentação realizada em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`;
+    const items = incomeSourcesByOrigin(entries, context.range);
 
-    const flows = classificationFlows(entries, context.range)
-      .filter((flow) => flow.amountCents > 0)
-      .sort((first, second) => second.amountCents - first.amountCents);
-    if (flows.length <= 3) {
-      classificationExpanded = false;
-    }
-    classificationList.replaceChildren(
-      ...flows
-        .slice(0, classificationExpanded ? flows.length : 3)
-        .map((flow) => {
-          const item = document.createElement("div");
-          item.className = "analytics-classification-row";
-          const label = document.createElement("div");
-          label.className = "analytics-category-heading";
-          const name = document.createElement("span");
-          name.textContent = `${flow.direction === "income" ? "Ganho" : "Gasto"} ${flow.classification === "fixed" ? "fixo" : "dinâmico"}`;
-          const amount = document.createElement("strong");
-          amount.textContent = formatMoney(flow.amountCents);
-          label.append(name, amount);
-          const track = document.createElement("span");
-          track.className = "analytics-progress-track";
-          const progress = document.createElement("span");
-          progress.className = `analytics-progress ${flow.direction === "income" ? "income-progress" : "expense-progress"}`;
-          progress.style.width = `${flow.percentage}%`;
-          track.append(progress);
-          const percent = document.createElement("small");
-          percent.textContent = `${flow.percentage}% dos ${flow.direction === "income" ? "ganhos" : "gastos"}`;
-          item.append(label, track, percent);
-          return item;
-        }),
-    );
-    const hasMovements = flows.length > 0;
-    classificationList.hidden = !hasMovements;
-    classificationExpand.hidden = flows.length <= 3 || !entriesAvailable;
-    classificationExpand.textContent = classificationExpanded
-      ? "Mostrar menos"
-      : "Ver todos os tipos";
-    classificationExpand.setAttribute(
-      "aria-expanded",
-      String(classificationExpanded),
-    );
-    classificationEmpty.hidden = hasMovements || !entriesAvailable;
+    renderDonutWidget(incomeDonut, items, {
+      eyebrowText:
+        context.isCurrent || !monthLabelText
+          ? "Ganhos recebidos neste mês"
+          : `Ganhos recebidos · ${monthLabelText}`,
+      emptyText:
+        context.isCurrent || !monthLabelText
+          ? "Nenhum ganho recebido neste mês."
+          : `Nenhum ganho recebido em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`,
+      ariaTitle: "Distribuição dos ganhos por fonte",
+      palette: INCOME_DONUT_PALETTE,
+      otherColor: INCOME_OTHER_COLOR,
+      fallbackOtherLabel: "Demais fontes",
+      unitPlural: "fontes",
+    });
   }
 
   function renderComparison(context: ActivePeriodContext): void {
@@ -636,7 +816,7 @@ export function initializeAnalyticsPage(
         previous: comparison.previous.incomeCents,
       },
       {
-        label: "Saídas pagas",
+        label: "Despesas pagas",
         current: comparison.current.expenseCents,
         previous: comparison.previous.expenseCents,
       },
@@ -693,54 +873,6 @@ export function initializeAnalyticsPage(
     fixedNet.textContent = formatMoney(moneyFromCents(incomes - expenses));
   }
 
-  function renderPendingItems(): void {
-    const templates = currentTemplates();
-    const pendingEntries = entries
-      .filter((entry) => entry.status === "pending")
-      .sort((first, second) => first.date.localeCompare(second.date));
-    const today = localToday();
-    pendingDetailExpenseTotal.textContent = entriesAvailable
-      ? formatMoney(
-          amountOf(
-            pendingEntries.filter((entry) => entry.direction === "expense"),
-          ),
-        )
-      : "—";
-    pendingDetailIncomeTotal.textContent = entriesAvailable
-      ? formatMoney(
-          amountOf(
-            pendingEntries.filter((entry) => entry.direction === "income"),
-          ),
-        )
-      : "—";
-    pendingList.replaceChildren(
-      ...pendingEntries.map((entry) => {
-        const item = document.createElement("article");
-        item.className = `analytics-pending-item ${entry.direction}`;
-        const details = document.createElement("div");
-        const name = document.createElement("strong");
-        name.textContent = entry.description;
-        const template = linkedTemplate(templates, entry);
-        const dueOn =
-          template?.kind === "one-time-expense" ||
-          template?.kind === "one-time-income"
-            ? template.dueOn
-            : undefined;
-        const dueLabel = document.createElement("small");
-        dueLabel.textContent = dueOn
-          ? `${formatDueCountdown(dueOn, today)} · ${dateLabel(dueOn)}`
-          : `Data de vencimento não informada · ${dateLabel(entry.date)}`;
-        details.append(name, dueLabel);
-        const amount = document.createElement("strong");
-        amount.textContent = `${entry.direction === "income" ? "+" : "−"} ${formatMoney(entry.amountCents)}`;
-        item.append(details, amount);
-        return item;
-      }),
-    );
-    pendingList.hidden = pendingEntries.length === 0;
-    pendingEmpty.hidden = pendingEntries.length > 0 || !entriesAvailable;
-  }
-
   function renderInsights(context: ActivePeriodContext): void {
     const insights = financialInsights(
       entries,
@@ -759,7 +891,7 @@ export function initializeAnalyticsPage(
       const item = document.createElement("li");
       item.textContent =
         entries.length === 0
-          ? "Registre entradas e saídas para começar a acompanhar seus padrões."
+          ? "Registre entradas e despesas para começar a acompanhar seus padrões."
           : context.isCurrent
             ? "Ainda não há dados realizados em períodos comparáveis. As observações aparecem quando houver histórico suficiente."
             : "Não há dados realizados no mês anterior para gerar observações comparativas.";
@@ -785,20 +917,6 @@ export function initializeAnalyticsPage(
     }
     selectedMonthKey = nextMonth;
     renderAnalytics(false);
-  });
-
-  categoryExpand.addEventListener("click", () => {
-    animateWidgetResize(categoryWidget, () => {
-      categoriesExpanded = !categoriesExpanded;
-      renderCategories(currentActiveContext(localToday()));
-    });
-  });
-
-  classificationExpand.addEventListener("click", () => {
-    animateWidgetResize(classificationWidget, () => {
-      classificationExpanded = !classificationExpanded;
-      renderClassification(currentActiveContext(localToday()));
-    });
   });
 
   for (const button of rangeButtons) {

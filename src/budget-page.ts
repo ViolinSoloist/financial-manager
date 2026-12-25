@@ -153,7 +153,6 @@ export function initializeBudgetPage(
   const feedback = requiredElement<HTMLElement>("#budget-feedback");
   const limitTotal = requiredElement<HTMLElement>("#budget-total-limit");
   const spentTotal = requiredElement<HTMLElement>("#budget-total-spent");
-  const pendingTotal = requiredElement<HTMLElement>("#budget-total-pending");
   const caption = requiredElement<HTMLElement>("#budget-period-caption");
   const list = requiredElement<HTMLElement>("#budget-list");
   const emptyState = requiredElement<HTMLElement>("#budget-empty");
@@ -486,20 +485,13 @@ export function initializeBudgetPage(
 
     const foot = document.createElement("span");
     foot.className = "budget-card-foot";
-    const pending = document.createElement("span");
-    pending.className = "budget-pending-note";
-    pending.textContent =
-      progress.pendingCents > 0
-        ? `${formatMoney(progress.pendingCents)} pendentes nesta categoria`
-        : "Nenhum lançamento pendente";
-
     const editHint = document.createElement("span");
     editHint.className = "budget-card-edit-hint";
     editHint.setAttribute("aria-hidden", "true");
     editHint.textContent = "Editar";
     editHint.append(createChevronRightSvg());
 
-    foot.append(pending, editHint);
+    foot.append(editHint);
     card.append(heading, amounts, track, details, foot);
     card.addEventListener("click", () => openForm(progress.budget));
     return card;
@@ -513,7 +505,7 @@ export function initializeBudgetPage(
         const row = document.createElement("div");
         row.className = "budget-unbudgeted-row";
         const label = document.createElement("span");
-        label.textContent = categoryName(categoryId) ?? "Outras saídas";
+        label.textContent = categoryName(categoryId) ?? "Outras despesas";
         const value = document.createElement("strong");
         value.textContent = formatMoney(amount);
         row.append(label, value);
@@ -543,18 +535,11 @@ export function initializeBudgetPage(
       (total, item) => total + item.spentCents,
       0,
     );
-    const totalPending = progress.reduce(
-      (total, item) => total + item.pendingCents,
-      0,
-    );
     limitTotal.textContent = budgetsAvailable
       ? formatMoney(moneyFromCents(totalLimit))
       : "—";
     spentTotal.textContent = transactionsAvailable
       ? formatMoney(moneyFromCents(totalSpent))
-      : "—";
-    pendingTotal.textContent = transactionsAvailable
-      ? formatMoney(moneyFromCents(totalPending))
       : "—";
     list.replaceChildren(...progress.map(renderBudget));
     list.hidden =
@@ -694,7 +679,7 @@ export function initializeBudgetPage(
       dialogEyebrow.textContent = "Editar limite";
       dialogTitle.textContent = "Editar orçamento";
       formNote.textContent =
-        "O progresso considera gastos pagos. Lançamentos pendentes aparecem separados e não reduzem o limite até serem pagos.";
+        "O progresso considera apenas despesas pagas. Valores em aberto ficam em Mensalidades.";
       submitButton.textContent = "Salvar alterações";
       submitButton.disabled = false;
       return;
@@ -708,7 +693,7 @@ export function initializeBudgetPage(
       dialogEyebrow.textContent = "Limite de gastos";
       dialogTitle.textContent = "Novo orçamento";
       formNote.textContent =
-        "O progresso considera gastos pagos. Lançamentos pendentes aparecem separados e não reduzem o limite até serem pagos.";
+        "O progresso considera apenas despesas pagas. Valores em aberto ficam em Mensalidades.";
       submitButton.textContent = "Salvar orçamento";
       submitButton.disabled = false;
     }

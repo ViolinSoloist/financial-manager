@@ -576,6 +576,17 @@ p {
   margin-top: 0;
 }
 
+.dashboard-summary .metric-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 0;
+}
+
+/* ADICIONAR */
+.dashboard-summary .metric-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .metric-card {
   min-height: 140px;
   padding: 16px 18px;
@@ -778,7 +789,6 @@ p {
 
 .income-symbol { background: var(--color-income-bg); color: var(--color-income); }
 .expense-symbol { background: var(--color-expense-bg); color: var(--color-expense); }
-.pending-symbol { background: var(--color-pending-bg); color: var(--color-pending); }
 .invest-symbol { background: var(--color-invest-bg); color: var(--color-invest); }
 
 .metric-card > strong {
@@ -1240,93 +1250,6 @@ p {
   color: var(--text-secondary);
 }
 
-.bills-section {
-  margin-top: 16px;
-}
-
-.summary-card {
-  min-height: 0;
-  padding: 17px 18px;
-}
-
-.bills-card {
-  max-width: 760px;
-}
-
-.summary-card .section-heading {
-  align-items: flex-start;
-}
-
-.summary-card .section-heading h2 {
-  font-size: var(--text-base);
-}
-
-.summary-card .text-link {
-  min-height: 40px;
-}
-
-.bill-row {
-  min-height: 68px;
-  display: grid;
-  grid-template-columns: 45px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 0;
-  border-top: 1px solid var(--bg-subtle);
-}
-
-.bill-row:not([data-due-on]) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.bill-row:not([data-due-on]) .bill-date {
-  display: none;
-}
-
-.bill-date {
-  width: 42px;
-  min-height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-left: 3px solid var(--color-pending);
-  background: var(--color-pending-bg);
-  color: var(--text-primary);
-}
-
-.bill-date b {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  line-height: 1.1;
-}
-
-.bill-date small {
-  color: var(--text-secondary);
-  font-size: var(--text-caption);
-}
-
-.bill-detail {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.bill-detail b,
-.bill-row > strong {
-  font-size: var(--text-caption);
-}
-
-.bill-detail small {
-  color: var(--text-muted);
-  font-size: var(--text-caption);
-}
-
-.bill-detail .bill-countdown {
-  color: var(--color-pending);
-  font-weight: 650;
-}
-
 .page-footer {
   padding: 18px 0 4px;
   color: var(--text-muted);
@@ -1703,48 +1626,6 @@ p {
     grid-column: 2;
     grid-row: 1;
     font-size: var(--text-caption);
-  }
-
-  .bills-section {
-    margin-top: 12px;
-  }
-
-  .summary-card {
-    min-height: 0;
-    padding: 15px;
-  }
-
-  .bill-row {
-    min-height: 70px;
-    grid-template-columns: 42px minmax(0, 1fr);
-    gap: 5px 10px;
-  }
-
-  .bill-date {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-
-  .bill-detail {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .bill-row > strong {
-    grid-column: 2;
-    justify-self: end;
-  }
-
-  .bill-row:not([data-due-on]) {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .bill-row:not([data-due-on]) .bill-detail {
-    grid-column: 1;
-  }
-
-  .bill-row:not([data-due-on]) > strong {
-    grid-column: 2;
   }
 
   .mobile-nav {
@@ -3225,12 +3106,6 @@ input:disabled {
   }
 }
 
-
-.metric-card [data-period-pending] {
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
 .flow-chart[hidden],
 .donut-chart[hidden],
 .analytics-month-chart[hidden],
@@ -3596,11 +3471,222 @@ input:disabled {
   font-size: 1rem;
 }
 
+/* Alterar .analytics-summary-grid de 4 para 3 colunas */
 .analytics-summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 20px 0 16px;
+}
+
+/* Totais no topo dos cards de rosca */
+.analytics-detail-card .section-heading > strong {
+  color: var(--text-primary);
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.analytics-donut-card.is-expense .section-heading > strong {
+  color: var(--color-expense);
+}
+
+.analytics-donut-card.is-income .section-heading > strong {
+  color: var(--color-income);
+}
+
+/* Cards de rosca (escopados, sem interferir no Dashboard) */
+.analytics-donut-card {
+  container-type: inline-size;
+  container-name: analytics-donut;
+}
+
+.analytics-donut-content {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 18px;
+  padding-top: 4px;
+}
+
+.analytics-donut-content[hidden],
+.analytics-donut-list[hidden],
+.analytics-donut-grouped-note[hidden] {
+  display: none;
+}
+
+.analytics-donut-wrap {
+  display: grid;
+  place-items: center;
+}
+
+.analytics-donut-chart {
+  position: relative;
+  width: 196px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 20%;
+  border-radius: 50%;
+  color: var(--text-primary);
+  text-align: center;
+  isolation: isolate;
+}
+
+.analytics-donut-chart::before {
+  position: absolute;
+  z-index: -1;
+  inset: 18%;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  content: "";
+}
+
+.analytics-donut-total-label {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.analytics-donut-total-value {
+  max-width: 100%;
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.analytics-donut-list {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analytics-donut-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 46px;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  transition: background-color 140ms ease;
+}
+
+.analytics-donut-item:last-child {
+  border-bottom: 0;
+}
+
+.analytics-donut-item:hover {
+  background: var(--bg-subtle);
+}
+
+.analytics-donut-label {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+
+.analytics-donut-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analytics-donut-dot {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  border-radius: 50%;
+}
+
+.analytics-donut-amount {
+  color: var(--text-primary);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.analytics-donut-percent {
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Observações em largura total após remover o card de pendentes */
+.analytics-insights-card {
+  grid-column: 1 / -1;
+}
+
+.analytics-insights-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container analytics-donut (min-width: 480px) {
+  .analytics-donut-content {
+    grid-template-columns: 196px minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .analytics-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-summary-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .analytics-donut-chart {
+    width: 184px;
+  }
+
+  .analytics-donut-total-value {
+    font-size: 0.875rem;
+  }
+
+  .analytics-donut-item {
+    grid-template-columns: minmax(0, 1fr) auto 42px;
+    gap: 6px 8px;
+    padding: 6px 4px;
+  }
+}
+
+@media (max-width: 420px) {
+  .analytics-summary-grid,
+  .budget-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-chart {
+    min-width: 640px;
+  }
 }
 
 .analytics-kpi {
@@ -3628,29 +3714,6 @@ input:disabled {
 .analytics-kpi small {
   color: var(--text-secondary);
   font-size: 0.875rem;
-}
-
-.analytics-pending-kpi-values {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.analytics-pending-kpi-values > div,
-.analytics-pending-totals > div {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.analytics-kpi .analytics-pending-kpi-values small,
-.analytics-pending-totals small {
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-}
-
-.analytics-kpi .analytics-pending-kpi-values strong {
-  font-size: clamp(1rem, 1.35vw, 1.35rem);
 }
 
 .analytics-trend-card,
@@ -3990,62 +4053,6 @@ input:disabled {
   font-size: 0.8rem;
 }
 
-.analytics-pending-list {
-  display: grid;
-  gap: 8px;
-}
-
-.analytics-pending-totals {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  text-align: right;
-}
-
-.analytics-pending-totals strong {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.analytics-pending-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 11px;
-  border-left: 3px solid var(--color-expense);
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-}
-
-.analytics-pending-item.income {
-  border-left-color: var(--color-income);
-}
-
-.analytics-pending-item > div {
-  min-width: 0;
-  display: grid;
-}
-
-.analytics-pending-item small {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.analytics-pending-item > strong {
-  white-space: nowrap;
-}
-
-.pending-expense-amount,
-.analytics-pending-item.expense > strong {
-  color: var(--color-expense);
-}
-
-.pending-income-amount,
-.analytics-pending-item.income > strong {
-  color: var(--color-income);
-}
-
 .analytics-insight {
   padding: 12px 14px;
   border-left: 3px solid var(--accent-primary);
@@ -4087,8 +4094,7 @@ input:disabled {
 .fixed-template-empty-list[hidden],
 .analytics-category-list[hidden],
 .analytics-classification[hidden],
-.analytics-comparison[hidden],
-.analytics-pending-list[hidden] {
+.analytics-comparison[hidden] {
   display: none;
 }
 
@@ -4155,11 +4161,6 @@ input:disabled {
     justify-content: flex-start;
   }
 
-  .analytics-pending-heading {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .analytics-range-toggle {
     align-self: flex-start;
   }
@@ -4170,10 +4171,6 @@ input:disabled {
 }
 
 @media (max-width: 420px) {
-  .analytics-pending-kpi-values {
-    grid-template-columns: 1fr;
-  }
-
   .flow-chart {
     min-width: 640px;
   }
@@ -4278,7 +4275,7 @@ input:disabled {
 
 .budget-summary-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -4468,16 +4465,10 @@ input:disabled {
 .budget-card-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   margin-top: auto;
   padding-top: 12px;
-}
-
-.budget-pending-note {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
 }
 
 .budget-card-edit-hint {
@@ -6734,4 +6725,721 @@ input:disabled {
   .fixed-settle-now {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   UX/UI global: raios concêntricos, modais animados, botões, nav e perfil
+   ========================================================================== */
+
+:root {
+  --ux-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --modal-radius: 36px;
+  --modal-padding: 20px;
+  --modal-inner-radius: calc(var(--modal-radius) - var(--modal-padding));
+  --btn-radius-sm: 12px;
+  --btn-radius-md: 16px;
+  --btn-radius-lg: 20px;
+}
+
+/* Garante que links/controles com [hidden] nunca apareçam por causa de display: flex/grid */
+.side-nav a[hidden],
+.more-links a[hidden],
+.profile-secondary-actions[hidden],
+.profile-secondary-actions [hidden],
+.profile-info-item[hidden],
+.profile-dialog-actions [hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Rubber banding nativo em todas as áreas roláveis (sem overscroll: none)
+   -------------------------------------------------------------------------- */
+html,
+body,
+.scroll-content {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+}
+
+.flow-chart-scroll,
+.analytics-chart-scroll,
+.transaction-table,
+dialog.transaction-dialog {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* --------------------------------------------------------------------------
+   Botões e links interativos: hover fluido e scale(0.97) no clique
+   -------------------------------------------------------------------------- */
+button,
+.transaction-action-button,
+.more-link-card,
+.nav-link,
+.mobile-nav a,
+.text-link,
+.insight-foot a,
+.profile-button,
+.top-profile {
+  transition:
+    transform 180ms var(--ux-ease-out),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 200ms var(--ux-ease-out),
+    color 180ms ease,
+    opacity 180ms ease;
+  will-change: transform;
+}
+
+button:not(:disabled),
+.profile-button,
+.top-profile {
+  cursor: pointer;
+}
+
+.add-transaction,
+.google-signin-button,
+.entry-action,
+.dialog-cancel,
+.budget-month-nav,
+[data-analytics-months] {
+  border-radius: var(--btn-radius-md);
+}
+
+.budget-month-nav,
+[data-analytics-months] {
+  border-radius: var(--btn-radius-sm);
+}
+
+.transaction-action-button,
+.more-link-card,
+.metric-card.period-toggle-card {
+  border-radius: var(--btn-radius-lg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .add-transaction:hover:not(:disabled),
+  .google-signin-button:hover:not(:disabled),
+  .entry-action:hover:not(:disabled),
+  .dialog-cancel:hover:not(:disabled),
+  .budget-month-nav:hover:not(:disabled),
+  .transaction-action-button:hover,
+  .more-link-card:hover,
+  .metric-card.period-toggle-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .dialog-close:hover:not(:disabled),
+  .profile-button:hover,
+  .top-profile:hover {
+    background-color: var(--bg-subtle);
+  }
+}
+
+/* Regra de clique sempre após :hover para garantir prioridade de scale(0.97) */
+button:active:not(:disabled),
+.transaction-action-button:active,
+.more-link-card:active,
+.nav-link:active,
+.mobile-nav a:active,
+.text-link:active,
+.insight-foot a:active,
+.profile-button:active,
+.top-profile:active,
+.metric-card.period-toggle-card:active {
+  transform: scale(0.97) !important;
+  transition-duration: 90ms;
+}
+
+/* --------------------------------------------------------------------------
+   Perfil clicável (sidebar e topbar) como <button>
+   -------------------------------------------------------------------------- */
+button.profile-button,
+button.top-profile {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.profile-button {
+  width: 100%;
+}
+
+button.profile-button .profile-menu,
+button.top-profile .profile-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button.profile-button .profile-menu svg,
+button.top-profile .profile-menu svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --------------------------------------------------------------------------
+   Indicador deslizante de navegação (.side-nav e .mobile-nav)
+   -------------------------------------------------------------------------- */
+.side-nav,
+.mobile-nav {
+  position: relative;
+}
+
+.side-nav .nav-link,
+.mobile-nav a {
+  position: relative;
+  z-index: 1;
+  border-radius: 14px;
+}
+
+.side-nav.has-indicator .nav-link.current,
+.mobile-nav.has-indicator a.current {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.nav-active-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 14px;
+  background: var(--accent-soft, rgba(37, 99, 235, 0.12));
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.14);
+  transition:
+    transform 340ms var(--ux-ease-out),
+    width 340ms var(--ux-ease-out),
+    height 340ms var(--ux-ease-out),
+    opacity 200ms ease;
+  will-change: transform, width, height;
+}
+
+.mobile-nav .nav-active-indicator {
+  border-radius: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   Dashboard: directional slide nos cards de período
+   -------------------------------------------------------------------------- */
+.metric-card.period-toggle-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.period-card-body {
+  position: relative;
+  will-change: transform, opacity;
+}
+
+/* --------------------------------------------------------------------------
+   Modais e popups: animação de escala/opacidade, padding uniforme e raios concêntricos
+   -------------------------------------------------------------------------- */
+dialog.transaction-dialog {
+  padding: 0;
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  border-radius: var(--modal-radius);
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.22);
+  opacity: 0;
+  transform: translateY(10px) scale(0.95);
+  transition:
+    opacity 240ms var(--ux-ease-out),
+    transform 260ms var(--ux-ease-out),
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+
+dialog.transaction-dialog[open]:not(.is-closing) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog.transaction-dialog[open]:not(.is-closing) {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+}
+
+dialog.transaction-dialog.is-closing {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  pointer-events: none;
+}
+
+dialog.transaction-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition:
+    opacity 240ms var(--ux-ease-out),
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+
+dialog.transaction-dialog[open]:not(.is-closing)::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.transaction-dialog[open]:not(.is-closing)::backdrop {
+    opacity: 0;
+  }
+}
+
+dialog.transaction-dialog.is-closing::backdrop {
+  opacity: 0;
+}
+
+/* Espaçamento uniforme nos 4 lados (o backdrop click funciona porque <dialog> tem padding: 0) */
+dialog.transaction-dialog > form,
+dialog.transaction-dialog > .profile-dialog-shell {
+  padding: var(--modal-padding);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Remove títulos auxiliares e notas redundantes mesmo se algum script alterar hidden */
+.transaction-dialog .dialog-heading .eyebrow,
+.transaction-dialog .transaction-form-note {
+  display: none !important;
+}
+
+.transaction-dialog .dialog-heading {
+  margin: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Raios concêntricos: outer (--modal-radius) - padding (--modal-padding) = --modal-inner-radius */
+.transaction-dialog input:not([type="checkbox"]):not([type="radio"]),
+.transaction-dialog select,
+.transaction-dialog textarea,
+.transaction-dialog .dialog-close,
+.transaction-dialog .dialog-cancel,
+.transaction-dialog .add-transaction,
+.transaction-dialog .entry-action,
+.transaction-dialog .budget-mode-toggle,
+.transaction-dialog .budget-copy-preview,
+.transaction-dialog .budget-delete-confirm,
+.transaction-dialog .profile-info-item {
+  border-radius: var(--modal-inner-radius);
+}
+
+.transaction-dialog .dialog-close {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Seletores deslizantes: Orçamentos e Análises */
+.budget-mode-toggle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  gap: 0;
+  background: var(--bg-subtle);
+}
+
+.budget-mode-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: max(8px, calc(var(--modal-inner-radius) - 4px));
+  background: var(--surface, #ffffff);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: transform 280ms var(--ux-ease-out);
+  will-change: transform;
+  z-index: 0;
+}
+
+.budget-mode-toggle[data-mode="copy"] .budget-mode-indicator {
+  transform: translateX(100%);
+}
+
+.budget-mode-toggle button {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: max(8px, calc(var(--modal-inner-radius) - 4px));
+}
+
+.analytics-range-toggle {
+  position: relative;
+  padding: 4px;
+  border-radius: calc(var(--btn-radius-sm) + 4px);
+}
+
+.analytics-range-toggle.has-indicator button {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: var(--btn-radius-sm);
+}
+
+.range-toggle-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: var(--btn-radius-sm);
+  background: var(--surface, #ffffff);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  transition:
+    transform 280ms var(--ux-ease-out),
+    width 280ms var(--ux-ease-out),
+    height 280ms var(--ux-ease-out),
+    opacity 180ms ease;
+  will-change: transform, width, height;
+}
+
+/* Rodapé de modais e confirmações: ações opostas sempre separadas em lados opostos */
+.transaction-dialog .dialog-actions,
+.budget-dialog-actions,
+.budget-delete-confirm-actions,
+.legacy-migration-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+  padding: 0;
+}
+
+.budget-dialog-actions:has(.budget-delete-trigger:not([hidden])) .dialog-cancel {
+  display: none;
+}
+
+.budget-delete-trigger {
+  margin-right: auto;
+}
+
+.budget-submit-button {
+  margin-left: auto;
+}
+
+.transaction-dialog .budget-delete-confirm {
+  padding: 12px;
+}
+
+.transaction-dialog .budget-delete-confirm .entry-action {
+  border-radius: max(8px, calc(var(--modal-inner-radius) - 8px));
+}
+
+/* Modal de perfil */
+dialog.profile-dialog {
+  width: min(460px, calc(100vw - 24px));
+}
+
+.profile-dialog-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profile-dialog-identity h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-dialog-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  font-size: 1.125rem;
+  overflow: hidden;
+}
+
+.profile-dialog-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.profile-info-item {
+  padding: 14px;
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.profile-info-item dt {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.profile-info-item dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.profile-info-full {
+  grid-column: 1 / -1;
+}
+
+.profile-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.profile-secondary-actions a.entry-action {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-sign-out-btn {
+  margin-left: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Campos em linhas horizontais no desktop e coluna confortável no celular
+   -------------------------------------------------------------------------- */
+.transaction-dialog .transaction-fields,
+.transaction-dialog .fixed-template-form-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+#transaction-dialog .time-toggle {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+#transaction-dialog #expense-category-field,
+#transaction-dialog #expense-detail-field,
+#transaction-dialog #income-origin-field,
+#budget-dialog .budget-form-month-field,
+#budget-dialog .budget-copy-full,
+#fixed-template-dialog #fixed-template-auto-field,
+#asset-dialog #asset-annual-rate-field,
+#asset-dialog .asset-restricted-field {
+  grid-column: 1 / -1;
+}
+
+/* Caso #asset-annual-rate não tenha id no wrapper label */
+#asset-dialog label[for="asset-annual-rate"] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --modal-radius: 30px;
+    --modal-padding: 18px;
+  }
+
+  dialog.transaction-dialog {
+    width: calc(100vw - 20px);
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+  }
+
+  .transaction-dialog .transaction-fields,
+  .transaction-dialog .fixed-template-form-fields,
+  .profile-info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .transaction-dialog input:not([type="checkbox"]):not([type="radio"]),
+  .transaction-dialog select,
+  .transaction-dialog textarea {
+    font-size: 16px;
+  }
+
+  .transaction-dialog .dialog-actions,
+  .budget-dialog-actions,
+  .budget-delete-confirm-actions,
+  .legacy-migration-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Desligar pseudo-elementos antigos quando ui-enhancements assume */
+.side-nav.has-indicator::before,
+.mobile-nav.has-indicator::before,
+.analytics-range-toggle.has-indicator::before {
+  content: none;
+}
+
+/* Garantir raios concêntricos reais a partir de :root */
+.transaction-dialog {
+  --modal-radius: 36px;
+}
+
+.transaction-dialog form {
+  --modal-inner-radius: calc(var(--modal-radius) - var(--modal-padding));
+}
+
+@media (max-width: 767px) {
+  .transaction-dialog {
+    --modal-radius: 30px;
+  }
+}
+
+/* Alinhar grid de #dynamic-entry-fields com as restantes modais */
+#transaction-dialog #dynamic-entry-fields,
+#transaction-dialog #dynamic-entry-fields[data-direction="income"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: none;
+  gap: 14px;
+  align-items: end;
+}
+
+#transaction-dialog #dynamic-entry-fields > * {
+  grid-area: auto;
+  max-width: none;
+  justify-self: stretch;
+}
+
+#transaction-dialog #dynamic-entry-fields > .time-toggle,
+#transaction-dialog #transaction-time-field {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 767px) {
+  #transaction-dialog #dynamic-entry-fields,
+  #transaction-dialog #dynamic-entry-fields[data-direction="income"] {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* Evitar espaçamento dobrado dentro de <form> com gap: 18px */
+.transaction-dialog .transaction-kind-toggle,
+.transaction-dialog .budget-mode-toggle {
+  margin-bottom: 0;
+}
+
+/* Usar os tokens do projeto e remover borda residual do indicador */
+.budget-mode-indicator {
+  border: 0;
+  background: var(--bg-surface);
+}
+
+.range-toggle-indicator {
+  background: var(--bg-surface);
+}
+
+dialog.transaction-dialog {
+  border-color: var(--border-default);
+}
+
+/* Corrigir salto do botão de fechar e remover will-change/hover indevidos */
+button,
+.transaction-action-button,
+.more-link-card,
+.nav-link,
+.mobile-nav a,
+.text-link,
+.insight-foot a,
+.profile-button,
+.top-profile {
+  will-change: auto;
+}
+
+.fixed-template-edit-surface:hover,
+.fixed-template-edit-surface:active {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+#transaction-dialog .dialog-close:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.97) !important;
+}
+
+/* Unificar animação de fecho dos três modais antigos */
+.budget-dialog.is-closing[open],
+.fixed-template-dialog.is-closing[open],
+.asset-dialog.is-closing[open],
+.budget-dialog.is-closing[open]::backdrop,
+.fixed-template-dialog.is-closing[open]::backdrop,
+.asset-dialog.is-closing[open]::backdrop {
+  animation: none;
+  transition:
+    opacity 240ms var(--ux-ease-out),
+    transform 260ms var(--ux-ease-out),
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+
+.budget-dialog:not([open]),
+.fixed-template-dialog:not([open]),
+.asset-dialog:not([open]),
+.budget-dialog:not([open])::backdrop,
+.fixed-template-dialog:not([open])::backdrop,
+.asset-dialog:not([open])::backdrop {
+  transition:
+    opacity 240ms var(--ux-ease-out),
+    transform 260ms var(--ux-ease-out),
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
 }

@@ -24,6 +24,11 @@ import { UserScopedStorage } from "./storage/user-scoped-storage";
 import type { RemovableKeyValueStorage } from "./storage/user-scoped-storage";
 import type { User } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
+import { initializeProfileDialog } from "./profile-dialog";
+import { initializeUiEnhancements } from "./ui-enhancements";
+
+initializeProfileDialog();
+initializeUiEnhancements();
 
 function requiredElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);

@@ -1,13 +1,12 @@
 import { categoryName } from "./domain/categories";
 import { calculatePeriodTotals } from "./domain/calculations";
-import { formatDueCountdown } from "./domain/dates";
 import { summarizeInvestments } from "./domain/investments";
 import {
   expensesByCategory,
   monthlyFinancialFlow,
 } from "./domain/analytics";
 import { addMoney, formatMoney, moneyFromCents } from "./domain/money";
-import type { FinancialEntry, FixedEntryTemplate, LocalDate } from "./domain/model";
+import type { FinancialEntry, LocalDate } from "./domain/model";
 import { filterTransactions } from "./domain/transactions";
 import {
   dashboardPeriodLabels,
@@ -83,17 +82,8 @@ function amountOf(entries: readonly FinancialEntry[]): ReturnType<typeof moneyFr
   );
 }
 
-function fixedTemplateFor(
-  templates: readonly FixedEntryTemplate[],
-  entry: FinancialEntry,
-): FixedEntryTemplate | undefined {
-  return entry.fixedTemplateId
-    ? templates.find((template) => template.id === entry.fixedTemplateId)
-    : undefined;
-}
-
 export function initializeDashboardPage(
-  fixedTemplateCatalog: FixedTemplateCatalog,
+  _fixedTemplateCatalog: FixedTemplateCatalog,
   storage: KeyValueStorage = window.localStorage,
 ): void {
   const periodButtons = Array.from(
@@ -117,16 +107,6 @@ export function initializeDashboardPage(
   const donutEmpty = requiredElement<HTMLElement>("#dashboard-donut-empty");
   const categoryList = requiredElement<HTMLUListElement>(
     "#dashboard-category-list",
-  );
-  const pendingTotal = requiredElement<HTMLElement>(
-    "#dashboard-pending-total",
-  );
-  const pendingCount = requiredElement<HTMLElement>(
-    "#dashboard-pending-count",
-  );
-  const pendingList = requiredElement<HTMLElement>("#dashboard-bills-list");
-  const pendingEmpty = requiredElement<HTMLElement>(
-    "#dashboard-bills-empty",
   );
   const recentList = requiredElement<HTMLElement>(
     "#dashboard-transactions",
@@ -163,13 +143,6 @@ export function initializeDashboardPage(
   let entriesAvailable = true;
   let selectedPeriod: DashboardPeriod = "month";
 
-  function currentTemplates(): FixedEntryTemplate[] {
-    return [
-      ...fixedTemplateCatalog.getTemplates("expense"),
-      ...fixedTemplateCatalog.getTemplates("income"),
-    ];
-  }
-
   function refreshData(): void {
     const messages: string[] = [];
     try {
@@ -187,9 +160,6 @@ export function initializeDashboardPage(
       } else {
         throw error;
       }
-    }
-    if (!fixedTemplateCatalog.isAvailable()) {
-      messages.push("Não foi possível carregar os compromissos fixos.");
     }
     try {
       const assets = loadInvestments(storage);
@@ -218,7 +188,6 @@ export function initializeDashboardPage(
     dataError.hidden = messages.length === 0;
 
     renderDashboardPeriod();
-    renderPendingItems();
     renderMonthlyFlow();
     renderCategoryDistribution();
     renderRecentEntries();
@@ -252,101 +221,20 @@ export function initializeDashboardPage(
       }
       const value = button.querySelector<HTMLElement>("[data-period-value]");
       const range = button.querySelector<HTMLElement>("[data-period-range]");
-      const pending = button.querySelector<HTMLElement>(
-        "[data-period-pending]",
-      );
       const label = button.querySelector<HTMLElement>("[data-period-label]");
-      if (!value || !range || !pending || !label) {
+      if (!value || !range || !label) {
         throw new Error("Um indicador do dashboard está sem dados de período.");
       }
       const realized =
         metric === "income" ? totals.incomeCents : totals.expenseCents;
-      const pendingAmount =
-        metric === "income"
-          ? totals.pendingIncomeCents
-          : totals.pendingExpenseCents;
       value.textContent = entriesAvailable ? formatMoney(realized) : "—";
       range.textContent = entriesAvailable ? totals.rangeLabel : "Dados indisponíveis";
-      pending.textContent = entriesAvailable
-        ? pendingAmount > 0
-          ? `${formatMoney(pendingAmount)} pendente no período`
-          : "Sem valor pendente no período"
-        : "";
       label.textContent = periodLabel;
       button.setAttribute(
         "aria-label",
-        `${metric === "income" ? "Entradas realizadas" : "Saídas realizadas"}: ${entriesAvailable ? formatMoney(realized) : "indisponível"}. Período atual: ${periodLabel}. Ative para alternar entre dia, semana, mês e ano.`,
+        `${metric === "income" ? "Entradas realizadas" : "Despesas realizadas"}: ${entriesAvailable ? formatMoney(realized) : "indisponível"}. Período atual: ${periodLabel}. Ative para alternar entre dia, semana, mês e ano.`,
       );
     }
-  }
-
-  function renderPendingItems(): void {
-    const templates = currentTemplates();
-    const pendingExpenses = entries
-      .filter(
-        (entry) =>
-          entry.direction === "expense" &&
-          entry.classification === "fixed" &&
-          entry.status === "pending",
-      )
-      .sort((first, second) => first.date.localeCompare(second.date));
-    pendingTotal.textContent = entriesAvailable
-      ? formatMoney(amountOf(pendingExpenses))
-      : "—";
-    pendingCount.textContent = entriesAvailable
-      ? `${pendingExpenses.length} ${
-          pendingExpenses.length === 1 ? "lançamento pendente" : "lançamentos pendentes"
-        }`
-      : "Dados indisponíveis";
-    pendingList.replaceChildren(
-      ...pendingExpenses.slice(0, 5).map((entry) => {
-        const row = document.createElement("div");
-        const template = fixedTemplateFor(templates, entry);
-        const dueOn =
-          template?.kind === "one-time-expense" ? template.dueOn : undefined;
-        row.className = "bill-row";
-        if (dueOn) {
-          row.dataset.dueOn = dueOn;
-        }
-
-        if (dueOn) {
-          const [year, month, day] = dueOn.split("-").map(Number);
-          const dueDate = document.createElement("time");
-          dueDate.className = "bill-date";
-          dueDate.dateTime = dueOn;
-          const dayText = document.createElement("b");
-          dayText.textContent = String(day).padStart(2, "0");
-          const monthText = document.createElement("small");
-          monthText.textContent = new Intl.DateTimeFormat("pt-BR", {
-            month: "short",
-            timeZone: "UTC",
-          })
-            .format(new Date(Date.UTC(year, month - 1, day)))
-            .replace(/\./g, "")
-            .toLocaleUpperCase("pt-BR");
-          dueDate.append(dayText, monthText);
-          row.append(dueDate);
-        }
-
-        const details = document.createElement("span");
-        details.className = "bill-detail";
-        const name = document.createElement("b");
-        name.textContent = entry.description;
-        const category = document.createElement("small");
-        category.textContent = categoryName(entry.categoryId) ?? "Gasto fixo";
-        const countdown = document.createElement("small");
-        countdown.className = "bill-countdown";
-        countdown.textContent = formatDueCountdown(dueOn, localToday());
-        details.append(name, category, countdown);
-        const amount = document.createElement("strong");
-        amount.className = "money";
-        amount.textContent = formatMoney(entry.amountCents);
-        row.append(details, amount);
-        return row;
-      }),
-    );
-    pendingList.hidden = pendingExpenses.length === 0;
-    pendingEmpty.hidden = pendingExpenses.length > 0 || !entriesAvailable;
   }
 
   function renderMonthlyFlow(): void {
@@ -367,7 +255,7 @@ export function initializeDashboardPage(
         },
         {
           id: "expense",
-          label: "Saídas",
+          label: "Despesas",
           values: flows.map((flow) => flow.expenseCents),
         },
       ],
@@ -447,7 +335,7 @@ export function initializeDashboardPage(
     const recentEntries = filterTransactions(entries, {
       direction: "all",
       classification: "all",
-      status: "all",
+      status: "settled",
       categoryId: "all",
       search: "",
     }).slice(0, 5);
@@ -468,7 +356,7 @@ export function initializeDashboardPage(
         const title = document.createElement("b");
         title.textContent = entry.description;
         const subtitle = document.createElement("small");
-        subtitle.textContent = `${categoryName(entry.categoryId) ?? "Sem categoria"} · ${entry.classification === "fixed" ? "Fixo" : "Dinâmico"} · ${entry.status === "pending" ? "Pendente" : "Realizado"}`;
+        subtitle.textContent = `${categoryName(entry.categoryId) ?? "Sem categoria"} · ${entry.classification === "fixed" ? "Fixo" : "Dinâmico"}`;
         copy.append(title, subtitle);
         name.append(icon, copy);
         const category = document.createElement("span");
@@ -541,7 +429,7 @@ export function initializeDashboardPage(
     if (currentEntries.length === 0 || previousEntries.length === 0) {
       insightTitle.textContent = "Ainda não há histórico suficiente para comparar.";
       insightCopy.textContent =
-        "Registre as movimentações realizadas; os lançamentos pendentes não entram nesta comparação.";
+        "Registre as movimentações realizadas; valores em aberto ficam em Mensalidades e não entram nesta comparação.";
       insightFoot.textContent = "Nenhum dado foi estimado.";
       return;
     }
@@ -551,7 +439,7 @@ export function initializeDashboardPage(
     insightSign.textContent = difference > 0 ? "↗" : difference < 0 ? "↘" : "·";
     if (difference === 0) {
       insightTitle.textContent = "Seus gastos estão no mesmo nível do período anterior.";
-      insightCopy.textContent = `Nos dois períodos, as saídas pagas somaram ${formatMoney(currentTotal)}.`;
+      insightCopy.textContent = `Nos dois períodos, as despesas pagas somaram ${formatMoney(currentTotal)}.`;
     } else {
       insightTitle.textContent =
         difference > 0
@@ -573,7 +461,6 @@ export function initializeDashboardPage(
   window.addEventListener("storage", (event) => {
     if (
       event.key === "organiza.transactions.v1" ||
-      event.key === "organiza.fixed-templates.v1" ||
       event.key === investmentStorageKey
     ) {
       refreshData();

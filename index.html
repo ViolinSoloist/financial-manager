@@ -28,8 +28,8 @@
           <p id="legacy-migration-summary"></p>
           <p class="transaction-storage-error" id="legacy-migration-error" role="alert" hidden></p>
           <div class="legacy-migration-actions">
-            <button class="google-signin-button" id="legacy-migrate" type="button">Importar para minha conta</button>
             <button class="entry-action" id="legacy-skip" type="button">Continuar sem importar</button>
+            <button class="google-signin-button" id="legacy-migrate" type="button">Importar para minha conta</button>
           </div>
           <p class="auth-gate-footnote">A cópia deste navegador será mantida. Os registros existentes na nuvem não serão substituídos.</p>
         </section>
@@ -42,7 +42,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M7.5 12.5V27h17V12.5M13 27v-8h6v8"/></svg>
         </span>
-        <span>Organiza<small>Seu caderno financeiro</small></span>
+        <span>Snoopinanças<small>Finanças da Paty</small></span>
       </a>
 
       <nav class="side-nav">
@@ -70,18 +70,20 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8m5 12V4m5 16v-9m5 9V6"/></svg>
           <span>Investimentos</span>
         </a>
-        <a class="nav-link" href="#settings" data-route="settings">
+        <a class="nav-link" href="#settings" data-route="settings" hidden aria-hidden="true" tabindex="-1">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>
           <span>Configurações</span>
         </a>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="profile-button" id="sidebar-profile">
+        <button class="profile-button" id="sidebar-profile" type="button" data-open-profile-dialog aria-haspopup="dialog" aria-controls="profile-dialog" aria-label="Abrir informações da conta">
           <span class="avatar" data-user-avatar aria-hidden="true">O</span>
           <span class="profile-copy"><b data-user-name>Conta local</b><small data-user-subtitle>Somente neste navegador</small></span>
-          <span class="profile-menu">Perfil</span>
-        </div>
+          <span class="profile-menu" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+          </span>
+        </button>
       </div>
     </aside>
 
@@ -96,11 +98,13 @@
           <span>Notificações</span>
           <i aria-hidden="true"></i>
         </button>
-        <div class="top-profile" id="top-profile">
+        <button class="top-profile" id="top-profile" type="button" data-open-profile-dialog aria-haspopup="dialog" aria-controls="profile-dialog" aria-label="Abrir informações da conta">
           <span class="avatar" data-user-avatar aria-hidden="true">O</span>
           <span><b data-user-name>Conta local</b><small data-user-subtitle>Somente neste navegador</small></span>
-          <span class="profile-menu">Perfil</span>
-        </div>
+          <span class="profile-menu" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+          </span>
+        </button>
       </div>
     </header>
 
@@ -111,14 +115,14 @@
           <div>
             <p class="eyebrow">Seu dinheiro, em perspectiva</p>
             <h1>Movimentações</h1>
-            <p class="intro-copy">Entradas, saídas e compromissos em perspectiva.</p>
+            <p class="intro-copy">Entradas e despesas realizadas em perspectiva.</p>
           </div>
          <div class="intro-controls">
             <a class="transaction-action-button expense" href="#transactions" data-route="transactions" data-open-entry="expense">
               <span class="transaction-action-symbol" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8m-6 0h6v-6"/></svg>
               </span>
-              <span class="transaction-action-copy"><strong>Adicionar gasto</strong><small>Lançar uma saída</small></span>
+              <span class="transaction-action-copy"><strong>Adicionar gasto</strong><small>Lançar uma despesa</small></span>
             </a>
             <a class="transaction-action-button income" href="#transactions" data-route="transactions" data-open-entry="income">
               <span class="transaction-action-symbol" aria-hidden="true">
@@ -137,7 +141,6 @@
                 <span class="metric-top"><span data-period-heading>Entradas realizadas</span></span>
                 <strong class="money" data-period-value>—</strong>
                 <small data-period-range></small>
-                <small data-period-pending></small>
                 <small class="period-hint">
                   <span class="period-hint-pointer">Clique para alternar o período</span>
                   <span class="period-hint-touch">Toque para alternar o período</span>
@@ -156,10 +159,9 @@
             </button>
             <button class="metric-card period-toggle-card" type="button" data-period-toggle data-metric="expenses">
               <span class="period-card-body">
-                <span class="metric-top"><span data-period-heading>Saídas realizadas</span></span>
+                <span class="metric-top"><span data-period-heading>Despesas realizadas</span></span>
                 <strong class="money" data-period-value>—</strong>
                 <small data-period-range></small>
-                <small data-period-pending></small>
                 <small class="period-hint">
                   <span class="period-hint-pointer">Clique para alternar o período</span>
                   <span class="period-hint-touch">Toque para alternar o período</span>
@@ -176,11 +178,6 @@
                 </small>
               </span>
             </button>
-            <article class="metric-card">
-              <div class="metric-top"><span>Contas fixas pendentes</span><span class="metric-symbol pending-symbol" aria-hidden="true">!</span></div>
-              <strong class="money" id="dashboard-pending-total">R$ 0,00</strong>
-              <small id="dashboard-pending-count">0 lançamentos pendentes</small>
-            </article>
             <article class="metric-card">
               <div class="metric-top"><span>Rendimento dos investimentos</span><span class="metric-symbol invest-symbol" aria-hidden="true">%</span></div>
               <strong class="money" id="dashboard-investment-return">—</strong>
@@ -213,18 +210,18 @@
         <section class="chart-grid" id="movimento" aria-label="Gráficos financeiros">
           <article class="surface-card flow-card">
             <header class="section-heading">
-              <div><p class="eyebrow" id="dashboard-flow-range">Histórico registrado</p><h2>Entradas e saídas</h2></div>
+              <div><p class="eyebrow" id="dashboard-flow-range">Histórico registrado</p><h2>Entradas e despesas</h2></div>
               <span class="chart-period">Últimos 6 meses</span>
             </header>
             <div class="chart-legend">
               <span><i class="legend-dot legend-income"></i>Entradas</span>
-              <span><i class="legend-dot legend-expense"></i>Saídas realizadas</span>
+              <span><i class="legend-dot legend-expense"></i>Despesas realizadas</span>
             </div>
             <div class="flow-chart-scroll">
-              <svg class="flow-chart" id="dashboard-flow-chart" viewBox="0 0 1000 300" role="img" aria-label="Entradas e saídas realizadas nos últimos seis meses"></svg>
+              <svg class="flow-chart" id="dashboard-flow-chart" viewBox="0 0 1000 300" role="img" aria-label="Entradas e despesas realizadas nos últimos seis meses"></svg>
               <p class="chart-empty" id="dashboard-flow-empty" hidden>Sem movimentações realizadas neste período.</p>
             </div>
-            <p class="chart-caption">Valores realizados por mês; lançamentos pendentes ficam fora do gráfico.</p>
+            <p class="chart-caption">Valores realizados por mês; valores em aberto ficam em Mensalidades.</p>
           </article>
 
           <article class="surface-card spending-card">
@@ -242,18 +239,7 @@
               </div>
               <ul class="category-list" id="dashboard-category-list"></ul>
             </div>
-            <p class="chart-caption" id="dashboard-category-caption">Categorias sobre saídas pagas no mês atual.</p>
-          </article>
-        </section>
-
-        <section class="bills-section" aria-label="Contas fixas pendentes">
-          <article class="surface-card summary-card bills-card" id="contas">
-            <header class="section-heading">
-              <div><p class="eyebrow">Acompanhe os vencimentos</p><h2>Contas fixas pendentes</h2></div>
-              <a class="text-link" href="#bills">Ver mensalidades</a>
-            </header>
-            <div id="dashboard-bills-list"></div>
-            <p class="dashboard-empty" id="dashboard-bills-empty">Nenhuma conta fixa pendente.</p>
+            <p class="chart-caption" id="dashboard-category-caption">Categorias sobre despesas pagas no mês atual.</p>
           </article>
         </section>
       </div>
@@ -290,7 +276,7 @@
             <article class="transaction-empty surface-card" id="transaction-empty" hidden>
               <p class="eyebrow">Seu controle começa aqui</p>
               <h2>Ainda não há lançamentos.</h2>
-              <p>Use um dos botões acima para registrar sua primeira entrada ou saída.</p>
+              <p>Use um dos botões acima para registrar sua primeira entrada ou despesa.</p>
             </article>
             <div class="transaction-list" id="transaction-list" role="list"></div>
           </section>
@@ -353,28 +339,20 @@
           <p class="transaction-storage-error" id="analytics-data-error" role="alert" hidden></p>
           <section class="analytics-summary-grid" aria-label="Resumo deste mês">
             <article class="analytics-kpi income-kpi"><span>Entradas recebidas</span><strong id="analytics-income-total">R$ 0,00</strong><small id="analytics-income-period">Mês atual</small></article>
-            <article class="analytics-kpi expense-kpi"><span>Saídas pagas</span><strong id="analytics-expense-total">R$ 0,00</strong><small id="analytics-expense-period">Mês atual</small></article>
-            <article class="analytics-kpi"><span>Fluxo líquido realizado</span><strong id="analytics-net-total">R$ 0,00</strong><small>Entradas menos saídas pagas</small></article>
-            <article class="analytics-kpi pending-kpi">
-              <span>Pendências em aberto</span>
-              <div class="analytics-pending-kpi-values">
-                <div><small>A pagar</small><strong class="pending-expense-amount" id="analytics-pending-expense-total">R$ 0,00</strong></div>
-                <div><small>A receber</small><strong class="pending-income-amount" id="analytics-pending-income-total">R$ 0,00</strong></div>
-              </div>
-              <small id="analytics-pending-count">Nenhum lançamento pendente</small>
-            </article>
+            <article class="analytics-kpi expense-kpi"><span>Despesas pagas</span><strong id="analytics-expense-total">R$ 0,00</strong><small id="analytics-expense-period">Mês atual</small></article>
+            <article class="analytics-kpi"><span>Fluxo líquido realizado</span><strong id="analytics-net-total">R$ 0,00</strong><small>Entradas menos despesas pagas</small></article>
           </section>
 
           <section class="surface-card analytics-trend-card">
             <header class="section-heading analytics-section-heading">
-              <div><p class="eyebrow">Histórico de movimentações</p><h2>Entradas, saídas e saldo líquido</h2><p class="section-subtitle" id="analytics-trend-caption">Somente lançamentos realizados.</p></div>
+              <div><p class="eyebrow">Histórico de movimentações</p><h2>Entradas, despesas e saldo líquido</h2><p class="section-subtitle" id="analytics-trend-caption">Somente lançamentos realizados.</p></div>
               <div class="analytics-range-toggle" role="group" aria-label="Período do histórico">
                 <button type="button" data-analytics-months="6" aria-pressed="true">6 meses</button>
                 <button type="button" data-analytics-months="12" aria-pressed="false">12 meses</button>
               </div>
               <div class="analytics-chart-legend">
                 <span><i class="legend-dot legend-income"></i>Entradas</span>
-                <span><i class="legend-dot legend-expense"></i>Saídas</span>
+                <span><i class="legend-dot legend-expense"></i>Despesas</span>
                 <span><i class="legend-dot legend-net"></i>Fluxo líquido</span>
               </div>
             </header>
@@ -385,18 +363,42 @@
           </section>
 
           <div class="analytics-detail-grid">
-            <section class="surface-card analytics-detail-card" id="analytics-category-widget">
-              <header class="section-heading"><div><p class="eyebrow" id="analytics-category-eyebrow">Saídas pagas neste mês</p><h2>Gastos por categoria</h2></div><strong id="analytics-category-total">R$ 0,00</strong></header>
-              <ul class="analytics-category-list" id="analytics-category-list"></ul>
-              <button class="analytics-expand-toggle" id="analytics-category-expand" type="button" aria-controls="analytics-category-list" aria-expanded="false" hidden>Ver todas as categorias</button>
-              <p class="chart-empty" id="analytics-category-empty" hidden>Nenhuma saída paga neste mês.</p>
+            <section class="surface-card analytics-detail-card analytics-donut-card is-expense" id="analytics-category-widget">
+              <header class="section-heading">
+                <div><p class="eyebrow" id="analytics-category-eyebrow">Despesas pagas neste mês</p><h2>Despesas por categoria</h2></div>
+                <strong id="analytics-category-total">R$ 0,00</strong>
+              </header>
+              <div class="analytics-donut-content" id="analytics-category-content" hidden>
+                <div class="analytics-donut-wrap">
+                  <div class="analytics-donut-chart" id="analytics-category-donut" role="img" aria-label="Distribuição das despesas por categoria">
+                    <span class="analytics-donut-total-label">Total pago</span>
+                    <strong class="analytics-donut-total-value" id="analytics-category-donut-total">R$ 0,00</strong>
+                  </div>
+                </div>
+                <ul class="analytics-donut-list" id="analytics-category-list"></ul>
+              </div>
+              <p class="analytics-footnote analytics-donut-grouped-note" id="analytics-category-grouped-note" hidden></p>
+              <p class="chart-empty" id="analytics-category-empty" hidden>Nenhuma despesa paga neste mês.</p>
             </section>
-            <section class="surface-card analytics-detail-card" id="analytics-classification-widget">
-              <header class="section-heading"><div><p class="eyebrow" id="analytics-classification-eyebrow">Movimentações realizadas neste mês</p><h2>Fixos e dinâmicos</h2></div></header>
-              <div class="analytics-classification" id="analytics-classification-list"></div>
-              <button class="analytics-expand-toggle" id="analytics-classification-expand" type="button" aria-controls="analytics-classification-list" aria-expanded="false" hidden>Ver todos os tipos</button>
-              <p class="chart-empty" id="analytics-classification-empty" hidden>Nenhuma movimentação realizada neste mês.</p>
+
+            <section class="surface-card analytics-detail-card analytics-donut-card is-income" id="analytics-income-source-widget">
+              <header class="section-heading">
+                <div><p class="eyebrow" id="analytics-income-source-eyebrow">Ganhos recebidos neste mês</p><h2>Ganhos por fonte</h2></div>
+                <strong id="analytics-income-source-total">R$ 0,00</strong>
+              </header>
+              <div class="analytics-donut-content" id="analytics-income-source-content" hidden>
+                <div class="analytics-donut-wrap">
+                  <div class="analytics-donut-chart" id="analytics-income-source-donut" role="img" aria-label="Distribuição dos ganhos por fonte">
+                    <span class="analytics-donut-total-label">Total recebido</span>
+                    <strong class="analytics-donut-total-value" id="analytics-income-source-donut-total">R$ 0,00</strong>
+                  </div>
+                </div>
+                <ul class="analytics-donut-list" id="analytics-income-source-list"></ul>
+              </div>
+              <p class="analytics-footnote analytics-donut-grouped-note" id="analytics-income-source-grouped-note" hidden></p>
+              <p class="chart-empty" id="analytics-income-source-empty" hidden>Nenhum ganho recebido neste mês.</p>
             </section>
+
             <div class="analytics-comparison-fixed-grid">
               <section class="surface-card analytics-detail-card">
                 <header class="section-heading"><div><p class="eyebrow" id="analytics-comparison-eyebrow">Mesmo intervalo do mês anterior</p><h2>Comparação mensal</h2></div></header>
@@ -407,37 +409,27 @@
                 <header class="section-heading"><div><p class="eyebrow">Projeção recorrente</p><h2>Fixos esperados por mês</h2></div></header>
                 <div class="analytics-fixed-totals">
                   <div><span>Entradas fixas</span><strong id="analytics-fixed-income">R$ 0,00</strong></div>
-                  <div><span>Saídas fixas</span><strong id="analytics-fixed-expense">R$ 0,00</strong></div>
+                  <div><span>Despesas fixas</span><strong id="analytics-fixed-expense">R$ 0,00</strong></div>
                   <div><span>Resultado</span><strong id="analytics-fixed-net">R$ 0,00</strong></div>
                 </div>
                 <p class="analytics-footnote">Pagamentos e recebimentos únicos não entram.</p>
               </section>
             </div>
-            <section class="surface-card analytics-detail-card">
-              <header class="section-heading analytics-pending-heading">
-                <div><p class="eyebrow">Valores ainda não realizados</p><h2>O que está pendente</h2></div>
-                <div class="analytics-pending-totals" aria-label="Totais pendentes">
-                  <div><small>A pagar</small><strong class="pending-expense-amount" id="analytics-pending-detail-expense-total">R$ 0,00</strong></div>
-                  <div><small>A receber</small><strong class="pending-income-amount" id="analytics-pending-detail-income-total">R$ 0,00</strong></div>
-                </div>
-              </header>
-              <div class="analytics-pending-list" id="analytics-pending-list"></div>
-              <p class="chart-empty" id="analytics-pending-empty">Nenhum lançamento pendente.</p>
-            </section>
+
             <section class="surface-card analytics-insights-card">
               <header class="section-heading"><div><p class="eyebrow">Leitura dos seus dados</p><h2>Observações</h2></div></header>
               <ul id="analytics-insights-list" class="analytics-insights-list"></ul>
             </section>
           </div>
 
-          <p class="analytics-data-note">As análises de fluxo consideram apenas transações registradas. Saldos e rendimentos de reservas e investimentos ficam separados e são acompanhados em Investimentos.</p>
+          <p class="analytics-data-note">As análises de fluxo consideram apenas transações realizadas. Valores em aberto ficam em Mensalidades; saldos e rendimentos de reservas e investimentos ficam separados em Investimentos.</p>
         </div>
       </section>
 
       <section class="app-page budgets-page" id="budgets" data-page="budgets" data-title="Orçamentos" hidden>
         <div class="page-wrap">
           <header class="page-intro">
-            <div><p class="eyebrow">Planejamento mensal</p><h1>Orçamentos</h1><p class="intro-copy">Acompanhe seus gastos por categoria sem misturar o que ainda está pendente.</p></div>
+            <div><p class="eyebrow">Planejamento mensal</p><h1>Orçamentos</h1><p class="intro-copy">Acompanhe seus limites e despesas pagas por categoria.</p></div>
             <div class="intro-controls">
               <button class="add-transaction" type="button" id="budget-add"><span aria-hidden="true">+</span> Novo orçamento</button>
             </div>
@@ -461,8 +453,7 @@
           </div>
           <section class="budget-summary-grid" aria-label="Resumo dos orçamentos do mês">
             <article class="budget-summary-card"><span>Limites cadastrados</span><strong id="budget-total-limit">R$ 0,00</strong><small>Soma das categorias com orçamento</small></article>
-            <article class="budget-summary-card expense-summary"><span>Gastos realizados</span><strong id="budget-total-spent">R$ 0,00</strong><small>Somente saídas já pagas</small></article>
-            <article class="budget-summary-card pending-summary"><span>Saídas pendentes</span><strong id="budget-total-pending">R$ 0,00</strong><small>Separadas do total realizado</small></article>
+            <article class="budget-summary-card expense-summary"><span>Gastos realizados</span><strong id="budget-total-spent">R$ 0,00</strong><small>Somente despesas já pagas</small></article>
           </section>
           <div class="budget-content-grid">
             <section class="surface-card budget-list-card" aria-labelledby="budget-list-title">
@@ -470,7 +461,7 @@
               <div class="budget-list" id="budget-list"></div>
               <article class="budget-empty" id="budget-empty">
                 <h3>Nenhum orçamento para este mês</h3>
-                <p>Defina um limite para acompanhar gastos pagos e compromissos pendentes por categoria.</p>
+                <p>Defina um limite para acompanhar suas despesas pagas por categoria.</p>
                 <button class="entry-action primary-action" type="button" id="budget-empty-add">Criar primeiro orçamento</button>
               </article>
             </section>
@@ -478,7 +469,7 @@
               <header class="section-heading"><div><p class="eyebrow">Visibilidade completa</p><h2 id="budget-unbudgeted-heading">Sem gastos fora dos orçamentos</h2></div></header>
               <p class="budget-unbudgeted-intro">Gastos pagos em categorias que ainda não têm um limite definido.</p>
               <div class="budget-unbudgeted-list" id="budget-unbudgeted" hidden></div>
-              <p class="chart-empty" id="budget-unbudgeted-empty">Nenhuma saída paga fora dos orçamentos neste mês.</p>
+              <p class="chart-empty" id="budget-unbudgeted-empty">Nenhuma despesa paga fora dos orçamentos neste mês.</p>
             </section>
           </div>
           
@@ -486,7 +477,7 @@
             <form id="budget-form">
               <header class="dialog-heading">
                 <div>
-                  <p class="eyebrow" id="budget-dialog-eyebrow">Limite de gastos</p>
+                  <p class="eyebrow" id="budget-dialog-eyebrow" hidden aria-hidden="true">Limite de gastos</p>
                   <h2 id="budget-dialog-title">Novo orçamento</h2>
                 </div>
                 <button class="dialog-close" type="button" data-close-budget-dialog aria-label="Fechar">×</button>
@@ -541,7 +532,7 @@
                 <div class="budget-copy-preview budget-copy-full" id="budget-copy-preview" aria-live="polite" hidden></div>
               </fieldset>
 
-              <p class="transaction-form-note" id="budget-form-note">O progresso considera gastos pagos. Lançamentos pendentes aparecem separados e não reduzem o limite até serem pagos.</p>
+              <p class="transaction-form-note" id="budget-form-note" hidden aria-hidden="true">O progresso considera apenas despesas pagas. Valores em aberto ficam em Mensalidades.</p>
               <p class="transaction-form-error" id="budget-form-error" role="alert" hidden></p>
 
               <div class="budget-delete-confirm" id="budget-delete-confirm" role="alert" hidden>
@@ -553,6 +544,7 @@
               </div>
 
               <footer class="dialog-actions budget-dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-budget-dialog>Cancelar</button>
                 <button class="entry-action remove-action budget-delete-trigger" type="button" id="budget-delete-trigger" hidden>Remover</button>
                 <button class="add-transaction budget-submit-button" type="submit" id="budget-submit">Salvar orçamento</button>
               </footer>
@@ -622,7 +614,7 @@
             <form id="fixed-template-form">
               <header class="dialog-heading">
                 <div>
-                  <p class="eyebrow" id="fixed-template-dialog-eyebrow">Novo compromisso</p>
+                  <p class="eyebrow" id="fixed-template-dialog-eyebrow" hidden aria-hidden="true">Novo compromisso</p>
                   <h2 id="fixed-template-dialog-title">Cadastrar compromisso</h2>
                 </div>
                 <button class="dialog-close" type="button" data-close-fixed-template-dialog aria-label="Fechar">×</button>
@@ -690,7 +682,7 @@
                   <span>Lançar automaticamente como recebido em cada ciclo</span>
                 </label>
               </div>
-              <p class="transaction-form-note" id="fixed-template-form-note"></p>
+              <p class="transaction-form-note" id="fixed-template-form-note" hidden aria-hidden="true"></p>
               <p class="transaction-form-error" id="fixed-template-form-error" role="alert" hidden></p>
               <div class="budget-delete-confirm" id="fixed-template-delete-confirm" role="alert" hidden>
                 <p id="fixed-template-delete-confirm-text"></p>
@@ -700,6 +692,7 @@
                 </div>
               </div>
               <footer class="dialog-actions budget-dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-fixed-template-dialog>Cancelar</button>
                 <button class="entry-action remove-action budget-delete-trigger" type="button" id="fixed-template-delete-trigger" hidden>Remover</button>
                 <button class="add-transaction budget-submit-button" type="submit" id="fixed-template-submit">Salvar compromisso</button>
               </footer>
@@ -742,7 +735,7 @@
             <form id="asset-form">
               <header class="dialog-heading">
                 <div>
-                  <p class="eyebrow" id="asset-dialog-eyebrow">Patrimônio financeiro</p>
+                  <p class="eyebrow" id="asset-dialog-eyebrow" hidden aria-hidden="true">Patrimônio financeiro</p>
                   <h2 id="asset-dialog-title">Cadastrar valor</h2>
                 </div>
                 <button class="dialog-close" type="button" data-close-asset-dialog aria-label="Fechar">×</button>
@@ -785,7 +778,6 @@
                   <span>Protegida para emergências (valor restrito)</span>
                 </label>
               </div>
-              <p class="transaction-form-note">Os rendimentos são calculados apenas pela diferença entre principal e valor atual informado.</p>
               <p class="transaction-form-error" id="asset-form-error" role="alert" hidden></p>
 
               <div class="budget-delete-confirm" id="asset-delete-confirm" role="alert" hidden>
@@ -796,6 +788,7 @@
                 </div>
               </div>
               <footer class="dialog-actions budget-dialog-actions">
+                <button class="dialog-cancel" type="button" data-close-asset-dialog>Cancelar</button>
                 <button class="entry-action remove-action budget-delete-trigger" type="button" id="asset-delete-trigger" hidden>Remover</button>
                 <button class="add-transaction budget-submit-button" type="submit" id="asset-submit">Salvar valor</button>
               </footer>
@@ -862,7 +855,7 @@
             <a class="more-link-card" href="#budgets" data-route="budgets"><strong>Orçamentos</strong><span>Limites por categoria</span></a>
             <a class="more-link-card" href="#bills" data-route="bills"><strong>Mensalidades</strong><span>Contas, assinaturas e recorrentes</span></a>
           <a class="more-link-card" href="#assets" data-route="assets"><strong>Investimentos</strong><span>Reserva e patrimônio protegido</span></a>
-            <a class="more-link-card" href="#settings" data-route="settings"><strong>Configurações</strong><span>Preferências pessoais</span></a>
+            <a class="more-link-card" href="#settings" data-route="settings" hidden aria-hidden="true" tabindex="-1"><strong>Configurações</strong><span>Preferências pessoais</span></a>
           </nav>
         </div>
       </section>
@@ -876,6 +869,45 @@
         </div>
       </section>
     </main>
+
+    <dialog class="transaction-dialog profile-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title">
+      <div class="profile-dialog-shell">
+        <header class="dialog-heading">
+          <div class="profile-dialog-identity">
+            <span class="avatar profile-dialog-avatar" id="profile-dialog-avatar" aria-hidden="true">O</span>
+            <h2 id="profile-dialog-title">Conta local</h2>
+          </div>
+          <button class="dialog-close" type="button" data-close-profile-dialog aria-label="Fechar">×</button>
+        </header>
+
+        <dl class="profile-info-grid">
+          <div class="profile-info-item">
+            <dt>E-mail</dt>
+            <dd id="profile-dialog-email">Não conectado</dd>
+          </div>
+          <div class="profile-info-item">
+            <dt>Armazenamento</dt>
+            <dd id="profile-dialog-storage">Somente neste navegador</dd>
+          </div>
+          <div class="profile-info-item profile-info-full" id="profile-dialog-legacy-row" hidden>
+            <dt>Dados locais</dt>
+            <dd id="profile-dialog-legacy-note"></dd>
+          </div>
+        </dl>
+
+        <p class="transaction-form-error" id="profile-dialog-error" role="alert" hidden></p>
+
+        <div class="profile-secondary-actions" id="profile-dialog-secondary" hidden>
+          <button class="entry-action" type="button" id="profile-dialog-import" hidden>Importar dados antigos</button>
+          <a class="entry-action" href="#settings" data-route="settings" id="profile-dialog-conflicts" hidden>Revisar conflitos de sincronização</a>
+        </div>
+
+        <footer class="dialog-actions profile-dialog-actions">
+          <button class="dialog-cancel" type="button" data-close-profile-dialog>Fechar</button>
+          <button class="entry-action remove-action profile-sign-out-btn" type="button" id="profile-dialog-sign-out" hidden>Sair da conta</button>
+        </footer>
+      </div>
+    </dialog>
 
     <nav class="mobile-nav" aria-label="Navegação celular">
       <a class="current" href="#home" data-route="home" aria-current="page">
