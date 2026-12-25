@@ -304,12 +304,6 @@
                 <button class="dialog-close" type="button" data-close-transaction-dialog aria-label="Fechar">×</button>
               </header>
 
-              <div class="transaction-kind-toggle" data-selected="dynamic" role="group" aria-label="Tipo de movimento">
-                <span class="transaction-kind-indicator" aria-hidden="true"></span>
-                <button class="current" type="button" data-entry-kind="dynamic" aria-pressed="true">Dinâmico</button>
-                <button type="button" data-entry-kind="fixed" aria-pressed="false">Fixo</button>
-              </div>
-
               <fieldset class="transaction-fields" id="dynamic-entry-fields">
                 <label class="transaction-form-field" for="transaction-amount">
                   <span>Valor</span>
@@ -340,18 +334,6 @@
                 </label>
               </fieldset>
 
-              <fieldset class="transaction-fields fixed-entry-fields" id="fixed-entry-fields" disabled hidden>
-                <label class="transaction-form-field" for="fixed-template-select">
-                  <span id="fixed-template-label">Conta ou pagamento único</span>
-                  <select id="fixed-template-select" name="fixedTemplateId"></select>
-                </label>
-                <p class="fixed-template-empty" id="fixed-template-empty" hidden>
-                  <span id="fixed-template-empty-message">Você ainda não cadastrou itens fixos.</span>
-                  <a href="#bills" data-route="bills" data-close-transaction-dialog>Ir para Mensalidades</a>
-                </p>
-              </fieldset>
-
-              <p class="transaction-form-note" id="transaction-form-note" hidden></p>
               <p class="transaction-form-error" id="transaction-form-error" role="alert" hidden></p>
 
               <footer class="dialog-actions">
@@ -588,7 +570,7 @@
               <button class="add-transaction" type="button" data-open-fixed-template><span aria-hidden="true">+</span> Cadastrar compromisso</button>
             </div>
           </header>
-          <p class="fixed-template-page-note">Débitos e ganhos automáticos entram como realizados. Contas, ganhos manuais e itens únicos podem ser confirmados em Transações.</p>
+          <p class="fixed-template-page-note">Débitos e ganhos automáticos entram como realizados na data do ciclo. Contas, ganhos manuais e itens únicos são marcados como pagos ou recebidos aqui e aparecem em Transações.</p>
           <p class="transaction-storage-error" id="fixed-template-storage-error" role="alert" hidden></p>
           <p class="transaction-feedback" id="fixed-template-feedback" role="status" aria-live="polite" hidden></p>
           <section class="fixed-template-totals" aria-label="Totais recorrentes esperados por mês">

@@ -14,6 +14,7 @@ export function generateAutomaticEntries(
   const knownOccurrences = new Set(suppressedOccurrenceIds);
   for (const entry of existingEntries) {
     if (entry.fixedTemplateId) {
+      knownOccurrences.add(entry.id);
       knownOccurrences.add(`fixed:${entry.fixedTemplateId}:${entry.date}`);
     }
   }
@@ -27,6 +28,9 @@ export function generateAutomaticEntries(
       continue;
     }
     for (const date of automaticOccurrenceDates(template, today)) {
+      if (date > today) {
+        continue;
+      }
       const occurrenceId = `fixed:${template.id}:${date}`;
       if (knownOccurrences.has(occurrenceId)) {
         continue;

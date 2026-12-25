@@ -10,12 +10,7 @@ import {
   financialDataChangedEvent,
   notifyFinancialDataChanged,
 } from "./financial-data-events";
-import type {
-  FinancialEntry,
-  FixedEntryTemplate,
-  TransactionClassification,
-  TransactionDirection,
-} from "./domain/model";
+import type { FinancialEntry, TransactionDirection } from "./domain/model";
 import {
   filterTransactions,
   listTransactionMonths,
@@ -31,9 +26,7 @@ import {
 import type { KeyValueStorage } from "./storage/transaction-repository";
 import type { FixedTemplateCatalog } from "./fixed-templates-page";
 
-type EntryKind = TransactionClassification;
-type SummaryMode = "settled" | "all";
-type LedgerFilter = "all" | "pending" | "income" | "expense";
+type LedgerFilter = "all" | "income" | "expense";
 type ListAnimationMode = "forward" | "backward" | "filter";
 
 function requiredElement<T extends Element>(selector: string): T {
@@ -51,6 +44,27 @@ function localToday(): string {
   const month = String(today.getMonth() + 1).padStart(2, "0");
   const day = String(today.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function localNowTime(): string {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
+function isValidLocalDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+}
+
+function isValidLocalTime(value: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 function shiftIsoDate(isoDate: string, days: number): string {
@@ -186,16 +200,8 @@ export function initializeTransactionPage(
   const dialog = requiredElement<HTMLDialogElement>("#transaction-dialog");
   const form = requiredElement<HTMLFormElement>("#transaction-form");
   const formTitle = requiredElement<HTMLElement>("#transaction-dialog-title");
-  const formNote = requiredElement<HTMLElement>("#transaction-form-note");
   const dynamicFields =
     requiredElement<HTMLFieldSetElement>("#dynamic-entry-fields");
-  const kindToggle =
-    requiredElement<HTMLElement>(".transaction-kind-toggle");
-  const fixedFields =
-    requiredElement<HTMLFieldSetElement>("#fixed-entry-fields");
-  const kindButtons = Array.from(
-    document.querySelectorAll<HTMLButtonElement>("[data-entry-kind]"),
-  );
   const quickAddControls = Array.from(
     document.querySelectorAll<HTMLElement>("[data-open-entry]"),
   );
@@ -217,17 +223,6 @@ export function initializeTransactionPage(
     requiredElement<HTMLElement>("#income-origin-field");
   const incomeOriginInput = requiredElement<HTMLInputElement>(
     "#transaction-income-origin",
-  );
-  const fixedTemplateSelect = requiredElement<HTMLSelectElement>(
-    "#fixed-template-select",
-  );
-  const fixedTemplateLabel =
-    requiredElement<HTMLElement>("#fixed-template-label");
-  const fixedTemplateEmpty = requiredElement<HTMLElement>(
-    "#fixed-template-empty",
-  );
-  const fixedTemplateEmptyMessage = requiredElement<HTMLElement>(
-    "#fixed-template-empty-message",
   );
   const formError = requiredElement<HTMLElement>("#transaction-form-error");
   const storageError = requiredElement<HTMLElement>(
@@ -346,38 +341,6 @@ export function initializeTransactionPage(
   summaryMonthTitle.className = "ledger-summary-month";
   summaryHeader.append(summaryEyebrow, summaryMonthTitle);
 
-  const summaryToggle = document.createElement("div");
-  summaryToggle.className = "ledger-summary-toggle";
-  summaryToggle.dataset.mode = "settled";
-  summaryToggle.setAttribute("role", "group");
-  summaryToggle.setAttribute("aria-label", "Base de cálculo do resumo");
-
-  const summaryIndicator = document.createElement("span");
-  summaryIndicator.className = "ledger-summary-indicator";
-  summaryIndicator.setAttribute("aria-hidden", "true");
-
-  const summarySettledButton = document.createElement("button");
-  summarySettledButton.type = "button";
-  summarySettledButton.className = "current";
-  summarySettledButton.dataset.summaryMode = "settled";
-  summarySettledButton.setAttribute("aria-pressed", "true");
-  summarySettledButton.textContent = "Realizado";
-
-  const summaryAllButton = document.createElement("button");
-  summaryAllButton.type = "button";
-  summaryAllButton.dataset.summaryMode = "all";
-  summaryAllButton.setAttribute("aria-pressed", "false");
-  summaryAllButton.textContent = "Total";
-
-  summaryToggle.append(
-    summaryIndicator,
-    summarySettledButton,
-    summaryAllButton,
-  );
-
-  const summaryModeNote = document.createElement("p");
-  summaryModeNote.className = "ledger-summary-mode-note";
-
   const summaryValues = document.createElement("div");
   summaryValues.className = "ledger-summary-values";
 
@@ -404,10 +367,6 @@ export function initializeTransactionPage(
     balanceSummaryRow.row,
   );
 
-  const summaryPendingNote = document.createElement("p");
-  summaryPendingNote.className = "ledger-summary-pending-note";
-  summaryPendingNote.hidden = true;
-
   const filterDivider = document.createElement("div");
   filterDivider.className = "ledger-summary-divider";
   filterDivider.setAttribute("aria-hidden", "true");
@@ -432,7 +391,6 @@ export function initializeTransactionPage(
     label: string;
   }> = [
     { id: "all", label: "Todos" },
-    { id: "pending", label: "Pendentes" },
     { id: "income", label: "Entradas" },
     { id: "expense", label: "Saídas" },
   ];
@@ -471,10 +429,7 @@ export function initializeTransactionPage(
 
   summaryPanel.append(
     summaryHeader,
-    summaryToggle,
-    summaryModeNote,
     summaryValues,
-    summaryPendingNote,
     filterDivider,
     filterSection,
     jumpDivider,
@@ -507,13 +462,9 @@ export function initializeTransactionPage(
   let storageReady = true;
   let editingId: string | null = null;
   let direction: TransactionDirection = "expense";
-  let kind: EntryKind = "dynamic";
-  let summaryMode: SummaryMode = "settled";
   let activeFilter: LedgerFilter = "all";
-  let dialogResizeAnimation: Animation | null = null;
   let listHeightAnimation: Animation | null = null;
   let listSlideAnimation: Animation | null = null;
-  let summaryValueAnimation: Animation | null = null;
   let highlightTimeoutId: number | null = null;
   let selectedMonth: string | null = null;
   let currentMonthSummaries: TransactionMonthSummary[] = [];
@@ -521,9 +472,18 @@ export function initializeTransactionPage(
   let monthTabButtons = new Map<string, HTMLButtonElement>();
   let indicatorFrameId: number | null = null;
 
-  function clearDialogResizeAnimation(): void {
-    dialogResizeAnimation?.cancel();
-    dialogResizeAnimation = null;
+  function getSettledEntries(): FinancialEntry[] {
+    return entries.filter((entry) => entry.status === "settled");
+  }
+
+  function syncDateTimeLimits(): void {
+    const today = localToday();
+    dateInput.max = today;
+    if (timeToggle.checked && dateInput.value === today) {
+      timeInput.max = localNowTime();
+    } else {
+      timeInput.removeAttribute("max");
+    }
   }
 
   function clearListAnimations(): void {
@@ -742,39 +702,11 @@ export function initializeTransactionPage(
     );
   }
 
-  function animateSummaryValues(): void {
-    if (prefersReducedMotion()) {
-      return;
-    }
-    summaryValueAnimation?.cancel();
-    const animation = summaryValues.animate(
-      [
-        { opacity: 0.45, transform: "translateY(3px)" },
-        { opacity: 1, transform: "translateY(0)" },
-      ],
-      {
-        duration: 200,
-        easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
-      },
-    );
-    summaryValueAnimation = animation;
-    animation.addEventListener(
-      "finish",
-      () => {
-        if (summaryValueAnimation === animation) {
-          summaryValueAnimation = null;
-        }
-      },
-      { once: true },
-    );
-  }
-
   function syncSummaryPanel(
     monthKey: string | null,
     monthEntries: readonly FinancialEntry[],
     dayOptions: ReadonlyArray<{ date: string; count: number }>,
     today: string,
-    animateValues: boolean,
   ): void {
     if (!monthKey || monthEntries.length === 0) {
       summaryPanel.hidden = true;
@@ -788,24 +720,11 @@ export function initializeTransactionPage(
     ledgerWorkspace.classList.remove("is-empty");
     summaryMonthTitle.textContent = formatMonthLongLabel(monthKey);
 
-    summaryToggle.dataset.mode = summaryMode;
-    const isSettled = summaryMode === "settled";
-    summarySettledButton.classList.toggle("current", isSettled);
-    summarySettledButton.setAttribute("aria-pressed", String(isSettled));
-    summaryAllButton.classList.toggle("current", !isSettled);
-    summaryAllButton.setAttribute("aria-pressed", String(!isSettled));
-    summaryModeNote.textContent = isSettled
-      ? "Somente pagos e recebidos."
-      : "Inclui valores pendentes do mês.";
-
-    const scopedEntries = isSettled
-      ? monthEntries.filter((entry) => entry.status === "settled")
-      : monthEntries;
     const incomeCents = sumEntriesCents(
-      scopedEntries.filter((entry) => entry.direction === "income"),
+      monthEntries.filter((entry) => entry.direction === "income"),
     );
     const expenseCents = sumEntriesCents(
-      scopedEntries.filter((entry) => entry.direction === "expense"),
+      monthEntries.filter((entry) => entry.direction === "expense"),
     );
     const balanceCents = incomeCents - expenseCents;
 
@@ -821,13 +740,6 @@ export function initializeTransactionPage(
     balanceSummaryRow.value.classList.toggle("is-positive", balanceCents > 0);
     balanceSummaryRow.value.classList.toggle("is-negative", balanceCents < 0);
 
-    if (animateValues) {
-      animateSummaryValues();
-    }
-
-    const pendingCount = monthEntries.filter(
-      (entry) => entry.status === "pending",
-    ).length;
     const incomeCount = monthEntries.filter(
       (entry) => entry.direction === "income",
     ).length;
@@ -835,18 +747,8 @@ export function initializeTransactionPage(
       (entry) => entry.direction === "expense",
     ).length;
 
-    const pendingPhrase = `${pendingCount} ${pendingCount === 1 ? "pendente" : "pendentes"}`;
-    summaryPendingNote.textContent =
-      pendingCount === 0
-        ? ""
-        : isSettled
-          ? `${pendingPhrase} fora deste cálculo.`
-          : `Inclui ${pendingPhrase} do mês.`;
-    summaryPendingNote.hidden = pendingCount === 0;
-
     const filterCounts: Record<LedgerFilter, number> = {
       all: monthEntries.length,
-      pending: pendingCount,
       income: incomeCount,
       expense: expenseCount,
     };
@@ -882,14 +784,6 @@ export function initializeTransactionPage(
       return;
     }
     renderTransactions({ preferredMonth: nextMonth, animateSlide: true });
-  }
-
-  function setSummaryMode(nextMode: SummaryMode): void {
-    if (nextMode === summaryMode) {
-      return;
-    }
-    summaryMode = nextMode;
-    renderTransactions({ animateSummary: true });
   }
 
   function setLedgerFilter(nextFilter: LedgerFilter): void {
@@ -997,154 +891,12 @@ export function initializeTransactionPage(
     incomeOriginField.hidden = isExpense;
     incomeOriginInput.disabled = isExpense;
     incomeOriginInput.required = !isExpense;
-    fixedTemplateLabel.textContent = isExpense
-      ? "Conta ou pagamento único"
-      : "Ganho fixo";
-    updateFixedTemplateOptions();
-  }
-
-  function updateFixedTemplateOptions(selectedId?: string): void {
-    fixedTemplateSelect.replaceChildren();
-    fixedTemplateEmpty.hidden = true;
-    fixedTemplateSelect.hidden = false;
-
-    if (!fixedTemplateCatalog.isAvailable()) {
-      fixedTemplateEmptyMessage.textContent =
-        "Não foi possível carregar seus modelos fixos.";
-      fixedTemplateEmpty.hidden = false;
-      fixedTemplateSelect.hidden = true;
-      fixedTemplateSelect.disabled = true;
-      fixedTemplateSelect.required = false;
-      return;
-    }
-
-    const templates = getManualTemplates(direction);
-    if (templates.length === 0) {
-      fixedTemplateEmptyMessage.textContent =
-        direction === "expense"
-          ? "Nenhuma conta ou pagamento único está disponível para lançamento."
-          : "Nenhum ganho fixo manual ou recebimento único está disponível.";
-      fixedTemplateEmpty.hidden = false;
-      fixedTemplateSelect.hidden = true;
-      fixedTemplateSelect.disabled = true;
-      fixedTemplateSelect.required = false;
-      return;
-    }
-
-    const prompt = document.createElement("option");
-    prompt.value = "";
-    prompt.textContent =
-      direction === "expense"
-        ? "Escolha uma conta ou pagamento único"
-        : "Escolha um ganho ou recebimento único";
-    fixedTemplateSelect.append(prompt);
-    for (const template of templates) {
-      const option = document.createElement("option");
-      option.value = template.id;
-      option.textContent = `${template.name} — ${formatMoney(template.amountCents)}`;
-      fixedTemplateSelect.append(option);
-    }
-
-    fixedTemplateSelect.value = selectedId ?? "";
-    fixedTemplateSelect.disabled = false;
-    fixedTemplateSelect.required = true;
-  }
-
-  function getManualTemplates(
-    selectedDirection: TransactionDirection,
-  ): FixedEntryTemplate[] {
-    return fixedTemplateCatalog
-      .getTemplates(selectedDirection)
-      .filter((template) => {
-        if (
-          template.kind === "bill" &&
-          template.expiresOn &&
-          template.expiresOn < localToday()
-        ) {
-          return false;
-        }
-        if (
-          template.kind === "subscription" ||
-          (template.kind === "fixed-income" && template.autoGenerate)
-        ) {
-          return false;
-        }
-        if (
-          template.kind === "one-time-expense" ||
-          template.kind === "one-time-income"
-        ) {
-          return !entries.some(
-            (entry) => entry.fixedTemplateId === template.id,
-          );
-        }
-        return true;
-      });
-  }
-
-  function updateEntryKind(nextKind: EntryKind): void {
-    kind = nextKind;
-    const isDynamic = kind === "dynamic";
-    kindToggle.dataset.selected = kind;
-    dynamicFields.hidden = !isDynamic;
-    dynamicFields.disabled = !isDynamic;
-    fixedFields.hidden = isDynamic;
-    fixedFields.disabled = isDynamic;
-
-    for (const button of kindButtons) {
-      const isCurrent = button.dataset.entryKind === kind;
-      button.classList.toggle("current", isCurrent);
-      button.setAttribute("aria-pressed", String(isCurrent));
-    }
-
-    submitButton.disabled =
-      !isDynamic &&
-      (!fixedTemplateCatalog.isAvailable() ||
-        getManualTemplates(direction).length === 0);
-    submitButton.textContent = isDynamic
-      ? direction === "expense"
+    submitButton.disabled = false;
+    submitButton.textContent = editingId
+      ? "Salvar alterações"
+      : isExpense
         ? "Adicionar gasto"
-        : "Adicionar ganho"
-      : direction === "expense"
-        ? "Lançar conta"
-        : "Lançar ganho fixo";
-    formNote.hidden = isDynamic;
-    if (!isDynamic) {
-      formNote.textContent =
-        "O valor vem do modelo escolhido. O lançamento ficará pendente para você confirmar depois.";
-    }
-  }
-
-  function updateEntryKindWithAnimation(nextKind: EntryKind): void {
-    if (!dialog.open || kind === nextKind || prefersReducedMotion()) {
-      updateEntryKind(nextKind);
-      return;
-    }
-
-    clearDialogResizeAnimation();
-    const startingHeight = dialog.getBoundingClientRect().height;
-    updateEntryKind(nextKind);
-    const endingHeight = dialog.getBoundingClientRect().height;
-    if (Math.abs(endingHeight - startingHeight) < 1) {
-      return;
-    }
-
-    const animation = dialog.animate(
-      [{ height: `${startingHeight}px` }, { height: `${endingHeight}px` }],
-      {
-        duration: 280,
-        easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
-      },
-    );
-    dialogResizeAnimation = animation;
-    animation.addEventListener(
-      "finish",
-      () => {
-        if (dialogResizeAnimation === animation) {
-          dialogResizeAnimation = null;
-        }
-      },
-      { once: true },
-    );
+        : "Adicionar ganho";
   }
 
   function openForm(
@@ -1159,11 +911,14 @@ export function initializeTransactionPage(
     clearFormError();
     editingId = entry?.id ?? null;
     direction = entry?.direction ?? nextDirection;
-    const initialKind = entry?.classification ?? "dynamic";
-    formTitle.textContent =
-      direction === "expense" ? "Marcar gasto" : "Marcar ganho";
+    formTitle.textContent = editingId
+      ? direction === "expense"
+        ? "Editar gasto"
+        : "Editar ganho"
+      : direction === "expense"
+        ? "Marcar gasto"
+        : "Marcar ganho";
     updateDirectionFields();
-    updateEntryKind(initialKind);
 
     amountInput.value = entry
       ? `${Math.floor(entry.amountCents / 100)},${String(entry.amountCents % 100).padStart(2, "0")}`
@@ -1174,23 +929,16 @@ export function initializeTransactionPage(
     timeInput.disabled = !entry?.time;
     timeInput.required = Boolean(entry?.time);
     timeInput.value = entry?.time ?? "";
-    categoryInput.value = entry?.categoryId ?? categoryInput.value;
+    categoryInput.value =
+      entry?.categoryId ?? categoryInput.options[0]?.value ?? "";
     descriptionInput.value =
       entry?.direction === "expense" ? entry.description : "";
     incomeOriginInput.value =
       entry?.direction === "income" ? entry.description : "";
-    updateFixedTemplateOptions(entry?.fixedTemplateId);
-
-    if (kind === "fixed") {
-      updateEntryKind("fixed");
-    }
+    syncDateTimeLimits();
 
     dialog.showModal();
-    if (kind === "dynamic") {
-      amountInput.focus();
-    } else {
-      fixedTemplateSelect.focus();
-    }
+    amountInput.focus();
   }
 
   function commit(
@@ -1275,51 +1023,16 @@ export function initializeTransactionPage(
     details.textContent = detailParts.join(" · ");
     summary.append(heading, details);
 
-    const status = document.createElement("span");
-    status.className = `ledger-status ${entry.status}`;
-    status.textContent =
-      entry.status === "pending"
-        ? entry.direction === "income"
-          ? "A receber"
-          : "Pendente"
-        : entry.direction === "income"
-          ? "Recebido"
-          : "Pago";
-
     const amount = document.createElement("strong");
     amount.className = `ledger-entry-amount ${entry.direction}`;
     amount.textContent = `${entry.direction === "income" ? "+" : "−"} ${formatMoney(entry.amountCents)}`;
 
     const content = document.createElement("div");
     content.className = "ledger-entry-content";
-    content.append(movementMark, summary, status, amount);
+    content.append(movementMark, summary, amount);
 
     const actions = document.createElement("div");
     actions.className = "ledger-entry-actions";
-    if (entry.status === "pending") {
-      const settleButton = makeButton(
-        entry.direction === "income" ? "Marcar recebido" : "Marcar pago",
-        "entry-action primary-action",
-        entry.direction === "income"
-          ? `Marcar ${entry.description} como recebido`
-          : `Marcar ${entry.description} como pago`,
-      );
-      settleButton.addEventListener("click", () => {
-        const nextEntries = entries.map((current) =>
-          current.id === entry.id
-            ? { ...current, status: "settled" as const }
-            : current,
-        );
-        commit(
-          nextEntries,
-          entry.direction === "income"
-            ? "Ganho marcado como recebido."
-            : "Gasto marcado como pago.",
-        );
-      });
-      actions.append(settleButton);
-    }
-
     if (entry.classification === "dynamic") {
       const editButton = makeButton(
         "Editar",
@@ -1378,11 +1091,9 @@ export function initializeTransactionPage(
     }
     if (emptyCopy) {
       emptyCopy.textContent =
-        activeFilter === "pending"
-          ? "Não há lançamentos pendentes neste mês."
-          : activeFilter === "income"
-            ? "Não há entradas registradas neste mês."
-            : "Não há saídas registradas neste mês.";
+        activeFilter === "income"
+          ? "Não há entradas registradas neste mês."
+          : "Não há saídas registradas neste mês.";
     }
     clearFilterButton.hidden = false;
   }
@@ -1391,7 +1102,6 @@ export function initializeTransactionPage(
     preferredMonth?: string;
     animateSlide?: boolean;
     animateFilter?: boolean;
-    animateSummary?: boolean;
   }): void {
     if (!storageReady) {
       return;
@@ -1400,7 +1110,8 @@ export function initializeTransactionPage(
     clearDayHighlight();
 
     const today = localToday();
-    const monthSummaries = listTransactionMonths(entries);
+    const settledEntries = getSettledEntries();
+    const monthSummaries = listTransactionMonths(settledEntries);
     const availableMonths = monthSummaries.map((item) => item.month);
     const todayMonth = today.slice(0, 7);
     const previousMonth = selectedMonth;
@@ -1431,10 +1142,10 @@ export function initializeTransactionPage(
 
     selectedMonth = nextMonth;
 
-    const monthEntries = filterTransactions(entries, {
+    const monthEntries = filterTransactions(settledEntries, {
       direction: "all",
       classification: "all",
-      status: "all",
+      status: "settled",
       categoryId: "all",
       search: "",
       month: nextMonth ?? undefined,
@@ -1446,7 +1157,7 @@ export function initializeTransactionPage(
           ? activeFilter
           : "all",
       classification: "all",
-      status: activeFilter === "pending" ? "pending" : "all",
+      status: "settled",
       categoryId: "all",
       search: "",
       month: nextMonth ?? undefined,
@@ -1476,13 +1187,7 @@ export function initializeTransactionPage(
     }
 
     syncMonthControls(monthSummaries, nextMonth, shouldSlide);
-    syncSummaryPanel(
-      nextMonth,
-      monthEntries,
-      dayOptions,
-      today,
-      Boolean(options?.animateSummary),
-    );
+    syncSummaryPanel(nextMonth, monthEntries, dayOptions, today);
     transactionList.replaceChildren(...groupedChildren);
     transactionList.hidden = filteredEntries.length === 0;
     syncEmptyState(monthEntries.length > 0);
@@ -1504,88 +1209,72 @@ export function initializeTransactionPage(
   }
 
   function readFormEntry(): FinancialEntry | null {
-    let amountCents: FinancialEntry["amountCents"];
+    const parsedAmount = parseBrlMoney(amountInput.value);
+    if (parsedAmount === null) {
+      setFormError("Informe um valor válido, por exemplo 125,50.");
+      return null;
+    }
+    if (parsedAmount <= 0) {
+      setFormError("O valor deve ser maior que zero.");
+      return null;
+    }
+
+    const today = localToday();
+    if (!isValidLocalDate(dateInput.value)) {
+      setFormError("Informe uma data válida.");
+      return null;
+    }
+    if (dateInput.value > today) {
+      setFormError(
+        "Não é possível registrar uma transação em uma data futura. Para valores previstos, use Mensalidades.",
+      );
+      return null;
+    }
+
+    if (timeToggle.checked) {
+      if (!isValidLocalTime(timeInput.value)) {
+        setFormError("Informe um horário válido ou desmarque essa opção.");
+        return null;
+      }
+      if (dateInput.value === today && timeInput.value > localNowTime()) {
+        setFormError(
+          "Não é possível registrar uma transação em um horário futuro.",
+        );
+        return null;
+      }
+    }
+
     let description: string;
     let categoryId: string;
-    let status: FinancialEntry["status"];
-    let fixedTemplateId: string | undefined;
-    let selectedTemplate: FixedEntryTemplate | undefined;
-
-    if (kind === "dynamic") {
-      const parsedAmount = parseBrlMoney(amountInput.value);
-      if (parsedAmount === null) {
-        setFormError("Informe um valor válido, por exemplo 125,50.");
-        return null;
-      }
-      if (parsedAmount <= 0) {
-        setFormError("O valor deve ser maior que zero.");
-        return null;
-      }
-      amountCents = parsedAmount;
-
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) {
-        setFormError("Informe uma data válida.");
-        return null;
-      }
-      if (timeToggle.checked && !timeInput.value) {
-        setFormError("Informe o horário ou desmarque essa opção.");
-        return null;
-      }
-
-      if (direction === "expense") {
-        const category = transactionCategories.expense.find(
-          (item) => item.id === categoryInput.value,
-        );
-        if (!category) {
-          setFormError("Selecione uma categoria para o gasto.");
-          return null;
-        }
-        categoryId = category.id;
-        description = descriptionInput.value.trim() || category.label;
-      } else {
-        description = incomeOriginInput.value.trim();
-        if (!description) {
-          setFormError("Informe o nome ou a origem deste ganho.");
-          return null;
-        }
-        categoryId = "other-income";
-      }
-      status = "settled";
-    } else {
-      const template = getManualTemplates(direction).find(
-        (item) => item.id === fixedTemplateSelect.value,
+    if (direction === "expense") {
+      const category = transactionCategories.expense.find(
+        (item) => item.id === categoryInput.value,
       );
-      if (!template) {
-        setFormError("Escolha um compromisso disponível.");
+      if (!category) {
+        setFormError("Selecione uma categoria para o gasto.");
         return null;
       }
-      selectedTemplate = template;
-      amountCents = template.amountCents;
-      description = template.name;
-      categoryId = template.categoryId;
-      status = "pending";
-      fixedTemplateId = template.id;
+      categoryId = category.id;
+      description = descriptionInput.value.trim() || category.label;
+    } else {
+      description = incomeOriginInput.value.trim();
+      if (!description) {
+        setFormError("Informe o nome ou a origem deste ganho.");
+        return null;
+      }
+      categoryId = "other-income";
     }
 
     return {
       id: editingId ?? crypto.randomUUID(),
       description,
-      amountCents,
+      amountCents: parsedAmount,
       direction,
-      classification: kind,
+      classification: "dynamic",
       categoryId,
-      date:
-        kind === "dynamic"
-          ? dateInput.value
-          : selectedTemplate?.kind === "one-time-expense" ||
-              selectedTemplate?.kind === "one-time-income"
-            ? selectedTemplate.dueOn
-            : localToday(),
-      ...(kind === "dynamic" && timeToggle.checked
-        ? { time: timeInput.value }
-        : {}),
-      status,
-      ...(fixedTemplateId ? { fixedTemplateId } : {}),
+      date: dateInput.value,
+      ...(timeToggle.checked ? { time: timeInput.value } : {}),
+      status: "settled",
     };
   }
 
@@ -1661,14 +1350,6 @@ export function initializeTransactionPage(
     selectMonth(monthSelect.value);
   });
 
-  summarySettledButton.addEventListener("click", () => {
-    setSummaryMode("settled");
-  });
-
-  summaryAllButton.addEventListener("click", () => {
-    setSummaryMode("all");
-  });
-
   for (const [filterId, refs] of filterButtons.entries()) {
     refs.button.addEventListener("click", () => {
       setLedgerFilter(filterId);
@@ -1731,39 +1412,23 @@ export function initializeTransactionPage(
     });
   }
 
-  for (const button of kindButtons) {
-    button.addEventListener("click", () => {
-      const selectedKind = button.dataset.entryKind;
-      if (selectedKind !== "dynamic" && selectedKind !== "fixed") {
-        throw new Error("O tipo de lançamento possui uma opção inválida.");
-      }
-      clearFormError();
-      if (selectedKind === "fixed") {
-        updateFixedTemplateOptions();
-      }
-      updateEntryKindWithAnimation(selectedKind);
-      if (selectedKind === "fixed") {
-        fixedTemplateSelect.focus();
-      } else {
-        amountInput.focus();
-      }
-    });
-  }
-
   for (const button of closeButtons) {
     button.addEventListener("click", () => dialog.close());
   }
 
-  dialog.addEventListener("close", clearDialogResizeAnimation);
+  dateInput.addEventListener("input", syncDateTimeLimits);
+  dateInput.addEventListener("change", syncDateTimeLimits);
 
   timeToggle.addEventListener("change", () => {
     timeField.hidden = !timeToggle.checked;
     timeInput.disabled = !timeToggle.checked;
     timeInput.required = timeToggle.checked;
     if (timeToggle.checked) {
+      syncDateTimeLimits();
       timeInput.focus();
     } else {
       timeInput.value = "";
+      timeInput.removeAttribute("max");
     }
   });
 
@@ -1771,6 +1436,7 @@ export function initializeTransactionPage(
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearFormError();
+    syncDateTimeLimits();
     const entry = readFormEntry();
     if (!entry) {
       return;
@@ -1781,11 +1447,9 @@ export function initializeTransactionPage(
       : [...entries, entry];
     const message = editingId
       ? "Lançamento atualizado."
-      : kind === "fixed"
-        ? "Lançamento fixo adicionado como pendente."
-        : direction === "income"
-          ? "Ganho adicionado."
-          : "Gasto adicionado.";
+      : direction === "income"
+        ? "Ganho adicionado."
+        : "Gasto adicionado.";
     if (
       commit(
         nextEntries,
@@ -1805,7 +1469,7 @@ export function initializeTransactionPage(
   });
 
   updateDirectionFields();
-  updateEntryKind("dynamic");
+  syncDateTimeLimits();
   renderTransactions();
   fixedTemplateCatalog.subscribe(syncAutomaticEntries);
   window.addEventListener(financialDataChangedEvent, syncAutomaticEntries);

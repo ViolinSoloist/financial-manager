@@ -174,3 +174,152 @@ export function recurrenceLabel(schedule: RecurrenceSchedule): string {
       }`;
   }
 }
+
+export interface TemplateCycleInfo {
+  readonly activeOccurrenceDate: LocalDate | null;
+  readonly nextOccurrenceDate: LocalDate | null;
+  readonly expired: boolean;
+}
+
+export function resolveTemplateCycle(
+  template: FixedEntryTemplate,
+  today: LocalDate,
+): TemplateCycleInfo {
+  if (
+    template.kind === "one-time-expense" ||
+    template.kind === "one-time-income"
+  ) {
+    return {
+      activeOccurrenceDate: template.dueOn,
+      nextOccurrenceDate: null,
+      expired: false,
+    };
+  }
+
+  const start = utcDate(template.createdOn);
+  const todayDate = utcDate(today);
+  const expiryDate =
+    template.kind === "bill" && template.expiresOn
+      ? utcDate(template.expiresOn)
+      : null;
+
+  if (expiryDate !== null && expiryDate.getTime() < start.getTime()) {
+    return {
+      activeOccurrenceDate: null,
+      nextOccurrenceDate: null,
+      expired: true,
+    };
+  }
+
+  const expired =
+    expiryDate !== null && expiryDate.getTime() < todayDate.getTime();
+  const effectiveThrough = expired && expiryDate !== null ? expiryDate : todayDate;
+  const months = intervalInMonths(template.schedule);
+  const days = intervalInDays(template.schedule);
+  const cycleDay =
+    template.kind === "bill" ? start.getUTCDate() : template.cycleDay;
+
+  if (days !== null) {
+    const stepMs = days * 24 * 60 * 60 * 1000;
+    if (effectiveThrough.getTime() < start.getTime()) {
+      const nextAfterFirst = new Date(start.getTime() + stepMs);
+      const hasFirst =
+        expiryDate === null || start.getTime() <= expiryDate.getTime();
+      const hasNext =
+        !expired &&
+        (expiryDate === null || nextAfterFirst.getTime() <= expiryDate.getTime());
+      return {
+        activeOccurrenceDate: hasFirst ? localDate(start) : null,
+        nextOccurrenceDate: hasNext ? localDate(nextAfterFirst) : null,
+        expired: expired || !hasFirst,
+      };
+    }
+
+    const index = Math.floor(
+      (effectiveThrough.getTime() - start.getTime()) / stepMs,
+    );
+    const latestDue = new Date(start.getTime() + index * stepMs);
+    const nextCandidate = new Date(start.getTime() + (index + 1) * stepMs);
+    const hasNext =
+      !expired &&
+      (expiryDate === null || nextCandidate.getTime() <= expiryDate.getTime());
+
+    return {
+      activeOccurrenceDate: localDate(latestDue),
+      nextOccurrenceDate: hasNext ? localDate(nextCandidate) : null,
+      expired,
+    };
+  }
+
+  if (months !== null) {
+    if (effectiveThrough.getTime() < start.getTime()) {
+      let index = 0;
+      let firstUpcoming: Date;
+      while (true) {
+        const candidate = dateInCycleMonth(start, cycleDay, index * months);
+        if (candidate.getTime() >= start.getTime()) {
+          firstUpcoming = candidate;
+          break;
+        }
+        index += 1;
+      }
+      const afterFirst = dateInCycleMonth(start, cycleDay, (index + 1) * months);
+      const hasFirst =
+        expiryDate === null || firstUpcoming.getTime() <= expiryDate.getTime();
+      const hasNext =
+        !expired &&
+        (expiryDate === null || afterFirst.getTime() <= expiryDate.getTime());
+
+      return {
+        activeOccurrenceDate: hasFirst ? localDate(firstUpcoming) : null,
+        nextOccurrenceDate: hasNext ? localDate(afterFirst) : null,
+        expired: expired || !hasFirst,
+      };
+    }
+
+    const monthDiff =
+      (effectiveThrough.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+      (effectiveThrough.getUTCMonth() - start.getUTCMonth());
+    let index = Math.max(0, Math.floor(monthDiff / months) - 1);
+    let latestDue: Date | null = null;
+
+    while (true) {
+      const candidate = dateInCycleMonth(start, cycleDay, index * months);
+      if (candidate.getTime() > effectiveThrough.getTime()) {
+        if (latestDue === null) {
+          const afterFirst = dateInCycleMonth(
+            start,
+            cycleDay,
+            (index + 1) * months,
+          );
+          const hasFirst =
+            expiryDate === null || candidate.getTime() <= expiryDate.getTime();
+          const hasNext =
+            !expired &&
+            (expiryDate === null || afterFirst.getTime() <= expiryDate.getTime());
+          return {
+            activeOccurrenceDate: hasFirst ? localDate(candidate) : null,
+            nextOccurrenceDate: hasNext ? localDate(afterFirst) : null,
+            expired: expired || !hasFirst,
+          };
+        }
+
+        const hasNext =
+          !expired &&
+          (expiryDate === null || candidate.getTime() <= expiryDate.getTime());
+        return {
+          activeOccurrenceDate: localDate(latestDue),
+          nextOccurrenceDate: hasNext ? localDate(candidate) : null,
+          expired,
+        };
+      }
+
+      if (candidate.getTime() >= start.getTime()) {
+        latestDue = candidate;
+      }
+      index += 1;
+    }
+  }
+
+  throw new Error("A frequência do modelo fixo não é compatível.");
+}
