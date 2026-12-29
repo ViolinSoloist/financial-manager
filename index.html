@@ -211,17 +211,17 @@
           <article class="surface-card flow-card">
             <header class="section-heading">
               <div><p class="eyebrow" id="dashboard-flow-range">Histórico registrado</p><h2>Entradas e despesas</h2></div>
-              <span class="chart-period">Últimos 6 meses</span>
+              <span class="chart-period">Últimos 7 dias</span>
             </header>
             <div class="chart-legend">
               <span><i class="legend-dot legend-income"></i>Entradas</span>
               <span><i class="legend-dot legend-expense"></i>Despesas realizadas</span>
             </div>
             <div class="flow-chart-scroll">
-              <svg class="flow-chart" id="dashboard-flow-chart" viewBox="0 0 1000 300" role="img" aria-label="Entradas e despesas realizadas nos últimos seis meses"></svg>
-              <p class="chart-empty" id="dashboard-flow-empty" hidden>Sem movimentações realizadas neste período.</p>
+              <svg class="flow-chart" id="dashboard-flow-chart" viewBox="0 0 1000 300" role="img" aria-label="Entradas e despesas realizadas nos últimos sete dias"></svg>
+              <p class="chart-empty" id="dashboard-flow-empty" hidden>Sem transações na última semana</p>
             </div>
-            <p class="chart-caption">Valores realizados por mês; valores em aberto ficam em Mensalidades.</p>
+            <p class="chart-caption">Valores realizados por dia; valores em aberto ficam em Mensalidades.</p>
           </article>
 
           <article class="surface-card spending-card">
@@ -300,7 +300,7 @@
                   <input id="transaction-date" name="date" type="date" required />
                 </label>
                 <label class="time-toggle">
-                  <input id="transaction-time-enabled" type="checkbox" />
+                  <input id="transaction-time-enabled" type="checkbox" checked />
                   <span>Informar horário</span>
                 </label>
                 <label class="transaction-form-field transaction-time-field" for="transaction-time" id="transaction-time-field" hidden>
@@ -345,15 +345,21 @@
 
           <section class="surface-card analytics-trend-card">
             <header class="section-heading analytics-section-heading">
-              <div><p class="eyebrow">Histórico de movimentações</p><h2>Entradas, despesas e saldo líquido</h2><p class="section-subtitle" id="analytics-trend-caption">Somente lançamentos realizados.</p></div>
+              <div><p class="eyebrow">Histórico de movimentações</p><h2 id="analytics-trend-title">Entradas e despesas realizadas</h2><p class="section-subtitle" id="analytics-trend-caption">Somente lançamentos realizados.</p></div>
               <div class="analytics-range-toggle" role="group" aria-label="Período do histórico">
+                <button type="button" data-analytics-months="7" aria-pressed="false">Última semana</button>
+                <button type="button" data-analytics-months="30" aria-pressed="false">Último mês</button>
                 <button type="button" data-analytics-months="6" aria-pressed="true">6 meses</button>
                 <button type="button" data-analytics-months="12" aria-pressed="false">12 meses</button>
               </div>
+              <div class="analytics-series-toggle" role="group" aria-label="Visualização do gráfico">
+                <button type="button" data-analytics-series="movements" aria-pressed="true">Entradas e despesas</button>
+                <button type="button" data-analytics-series="net" aria-pressed="false">Fluxo líquido</button>
+              </div>
               <div class="analytics-chart-legend">
-                <span><i class="legend-dot legend-income"></i>Entradas</span>
-                <span><i class="legend-dot legend-expense"></i>Despesas</span>
-                <span><i class="legend-dot legend-net"></i>Fluxo líquido</span>
+                <span id="analytics-legend-income"><i class="legend-dot legend-income"></i>Entradas</span>
+                <span id="analytics-legend-expense"><i class="legend-dot legend-expense"></i>Despesas</span>
+                <span id="analytics-legend-net" hidden><i class="legend-dot legend-net"></i>Fluxo líquido</span>
               </div>
             </header>
             <div class="analytics-chart-scroll">

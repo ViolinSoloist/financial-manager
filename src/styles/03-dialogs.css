@@ -593,7 +593,8 @@ body,
 .transaction-table,
 dialog.transaction-dialog {
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
 }
 
 /* --------------------------------------------------------------------------
@@ -1176,9 +1177,24 @@ dialog.profile-dialog {
 #transaction-dialog #dynamic-entry-fields,
 #transaction-dialog #dynamic-entry-fields[data-direction="income"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: none;
   gap: 14px;
   align-items: end;
+}
+
+#transaction-dialog #dynamic-entry-fields {
+  grid-template-areas:
+    "amount date"
+    "toggle toggle"
+    "category time"
+    "details details";
+}
+
+#transaction-dialog #dynamic-entry-fields[data-direction="income"] {
+  grid-template-areas:
+    "amount date"
+    "toggle toggle"
+    "time time"
+    "details details";
 }
 
 #transaction-dialog #dynamic-entry-fields > * {
@@ -1187,8 +1203,32 @@ dialog.profile-dialog {
   justify-self: stretch;
 }
 
-#transaction-dialog #dynamic-entry-fields > .time-toggle,
+#transaction-dialog #dynamic-entry-fields > label[for="transaction-amount"] {
+  grid-area: amount;
+}
+
+#transaction-dialog #dynamic-entry-fields > label[for="transaction-date"] {
+  grid-area: date;
+}
+
+#transaction-dialog #dynamic-entry-fields > .time-toggle {
+  grid-area: toggle;
+}
+
 #transaction-dialog #transaction-time-field {
+  grid-area: time;
+}
+
+#transaction-dialog #expense-category-field {
+  grid-area: category;
+}
+
+#transaction-dialog #expense-detail-field,
+#transaction-dialog #income-origin-field {
+  grid-area: details;
+}
+
+#transaction-dialog #dynamic-entry-fields > .time-toggle {
   grid-column: 1 / -1;
 }
 
@@ -1197,6 +1237,25 @@ dialog.profile-dialog {
   #transaction-dialog #dynamic-entry-fields[data-direction="income"] {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  #transaction-dialog #dynamic-entry-fields {
+    grid-template-areas:
+      "amount"
+      "date"
+      "toggle"
+      "category"
+      "time"
+      "details";
+  }
+
+  #transaction-dialog #dynamic-entry-fields[data-direction="income"] {
+    grid-template-areas:
+      "amount"
+      "date"
+      "toggle"
+      "time"
+      "details";
   }
 }
 

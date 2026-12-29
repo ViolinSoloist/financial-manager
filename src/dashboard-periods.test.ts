@@ -16,9 +16,9 @@ describe("nextDashboardPeriod", () => {
   });
 
   describe("dashboardPeriodRange", () => {
-    it("uses Monday as the first day of the week and ends at today", () => {
+    it("uses a rolling seven-day week and ends at today", () => {
       expect(dashboardPeriodRange("week", "2024-02-29")).toEqual({
-        startOn: "2024-02-26",
+        startOn: "2024-02-23",
         endOn: "2024-02-29",
         label: expect.any(String),
       });
@@ -74,10 +74,10 @@ describe("nextDashboardPeriod", () => {
     it("keeps pending amounts separate from settled period totals", () => {
       expect(dashboardPeriodTotals(entries, "week", "2024-02-29")).toMatchObject({
         incomeCents: moneyFromCents(25_000),
-        expenseCents: moneyFromCents(0),
+        expenseCents: moneyFromCents(100),
         pendingExpenseCents: moneyFromCents(5_000),
-        netCashFlowCents: moneyFromCents(25_000),
-        startOn: "2024-02-26",
+        netCashFlowCents: moneyFromCents(24_900),
+        startOn: "2024-02-23",
         endOn: "2024-02-29",
       });
     });

@@ -286,7 +286,7 @@
   bottom: 0;
   left: var(--sidebar-width);
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
   scroll-behavior: smooth;
 }
 

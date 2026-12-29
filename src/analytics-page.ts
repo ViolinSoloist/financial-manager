@@ -1,6 +1,7 @@
 import { calculatePeriodTotals } from "./domain/calculations";
 import {
   compareWithPreviousMonth,
+  dailyFinancialFlow,
   expensesByCategory,
   financialInsights,
   listAnalyticsMonths,
@@ -320,8 +321,15 @@ export function initializeAnalyticsPage(
     document.querySelectorAll<HTMLButtonElement>("[data-analytics-months]"),
   );
   const trendCaption = requiredElement<HTMLElement>("#analytics-trend-caption");
+  const trendTitle = requiredElement<HTMLElement>("#analytics-trend-title");
   const monthlyChart = requiredElement<SVGSVGElement>("#analytics-month-chart");
   const monthlyChartEmpty = requiredElement<HTMLElement>("#analytics-month-chart-empty");
+  const seriesButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-analytics-series]"),
+  );
+  const legendIncome = requiredElement<HTMLElement>("#analytics-legend-income");
+  const legendExpense = requiredElement<HTMLElement>("#analytics-legend-expense");
+  const legendNet = requiredElement<HTMLElement>("#analytics-legend-net");
 
   const expenseDonut: DonutWidgetElements = {
     eyebrow: requiredElement<HTMLElement>("#analytics-category-eyebrow"),
@@ -393,7 +401,8 @@ export function initializeAnalyticsPage(
 
   let entries: FinancialEntry[] = [];
   let entriesAvailable = true;
-  let monthsToShow = 6;
+  let monthsToShow: 7 | 30 | 6 | 12 = 6;
+  let seriesMode: "movements" | "net" = "movements";
   let selectedMonthKey: string | null = null;
   let renderedMonthSignature = "";
 
@@ -672,58 +681,132 @@ export function initializeAnalyticsPage(
     context: ActivePeriodContext,
     animate: boolean,
   ): void {
-    const flows = monthlyFinancialFlow(entries, today, monthsToShow);
-    const hasMovements = flows.some(
-      (flow) =>
-        flow.incomeCents > 0 ||
-        flow.expenseCents > 0 ||
-        flow.netCents !== 0,
-    );
-    const currentFlow = flows.at(-1);
-    const foundIndex = context.selectedOption
-      ? flows.findIndex(
-          (flow) => flow.month.slice(0, 7) === context.selectedOption!.month,
-        )
-      : -1;
-    const selectedIndex = foundIndex >= 0 ? foundIndex : undefined;
+    const isDaily = monthsToShow === 7 || monthsToShow === 30;
+    const dailyFlows = isDaily
+      ? dailyFinancialFlow(entries, today, monthsToShow)
+      : null;
+    const monthlyFlows = isDaily
+      ? null
+      : monthlyFinancialFlow(entries, today, monthsToShow);
+    const hasMovements = isDaily
+      ? dailyFlows?.some((flow) =>
+          seriesMode === "net"
+            ? flow.netCents !== 0
+            : flow.incomeCents > 0 || flow.expenseCents > 0,
+        ) ?? false
+      : monthlyFlows?.some((flow) =>
+          seriesMode === "net"
+            ? flow.netCents !== 0
+            : flow.incomeCents > 0 || flow.expenseCents > 0,
+        ) ?? false;
+
+    let selectedIndex: number | undefined;
+    let labels: string[];
+    let series: {
+      readonly id: "income" | "expense" | "net";
+      readonly label: string;
+      readonly values: readonly number[];
+    }[];
+
+    if (dailyFlows) {
+      labels = dailyFlows.map((flow) => flow.label);
+      series =
+        seriesMode === "net"
+          ? [
+              {
+                id: "net",
+                label: "Fluxo líquido",
+                values: dailyFlows.map((flow) => flow.netCents),
+              },
+            ]
+          : [
+              {
+                id: "income",
+                label: "Entradas",
+                values: dailyFlows.map((flow) => flow.incomeCents),
+              },
+              {
+                id: "expense",
+                label: "Despesas",
+                values: dailyFlows.map((flow) => flow.expenseCents),
+              },
+            ];
+    } else if (monthlyFlows) {
+      labels = monthlyFlows.map((flow) => chartMonthLabel(flow.month));
+      series =
+        seriesMode === "net"
+          ? [
+              {
+                id: "net",
+                label: "Fluxo líquido",
+                values: monthlyFlows.map((flow) => flow.netCents),
+              },
+            ]
+          : [
+              {
+                id: "income",
+                label: "Entradas",
+                values: monthlyFlows.map((flow) => flow.incomeCents),
+              },
+              {
+                id: "expense",
+                label: "Despesas",
+                values: monthlyFlows.map((flow) => flow.expenseCents),
+              },
+            ];
+      const foundIndex = context.selectedOption
+        ? monthlyFlows.findIndex(
+            (flow) => flow.month.slice(0, 7) === context.selectedOption!.month,
+          )
+        : -1;
+      selectedIndex = foundIndex >= 0 ? foundIndex : undefined;
+    } else {
+      labels = [];
+      series = [];
+    }
 
     const captionParts: string[] = [];
-    if (currentFlow?.isPartial) {
+    trendTitle.textContent =
+      seriesMode === "net"
+        ? "Fluxo líquido realizado"
+        : "Entradas e despesas realizadas";
+    legendIncome.hidden = seriesMode !== "movements";
+    legendExpense.hidden = seriesMode !== "movements";
+    legendNet.hidden = seriesMode !== "net";
+    if (!isDaily && monthlyFlows?.at(-1)?.isPartial) {
       captionParts.push("O mês atual está parcial.");
     }
-    if (context.selectedOption !== null && selectedIndex === undefined) {
+    if (!isDaily && context.selectedOption !== null && selectedIndex === undefined) {
       captionParts.push(
         `O mês selecionado (${context.selectedOption.shortLabel}) está fora da janela de ${monthsToShow} meses.`,
       );
     }
+    if (isDaily) {
+      captionParts.push(
+        monthsToShow === 7
+          ? "Últimos 7 dias, incluindo todos os dias."
+          : "Últimos 30 dias, incluindo todos os dias.",
+      );
+    }
     captionParts.push("Valores em aberto ficam em Mensalidades.");
-    trendCaption.textContent = `Linhas com pontos mostram entradas, despesas e saldo líquido. ${captionParts.join(" ")}`;
+    trendCaption.textContent =
+      seriesMode === "net"
+        ? `Linha com pontos mostra o fluxo líquido realizado. ${captionParts.join(" ")}`
+        : `Linhas com pontos mostram entradas e despesas realizadas. ${captionParts.join(" ")}`;
 
     renderPointLineChart(
       monthlyChart,
-      flows.map((flow) => chartMonthLabel(flow.month)),
-      [
-        {
-          id: "income",
-          label: "Entradas",
-          values: flows.map((flow) => flow.incomeCents),
-        },
-        {
-          id: "expense",
-          label: "Despesas",
-          values: flows.map((flow) => flow.expenseCents),
-        },
-        {
-          id: "net",
-          label: "Fluxo líquido",
-          values: flows.map((flow) => flow.netCents),
-        },
-      ],
+      labels,
+      series,
       (value) => formatMoney(moneyFromCents(value)),
       { animate, selectedIndex },
     );
     monthlyChart.toggleAttribute("hidden", !hasMovements);
     monthlyChartEmpty.hidden = hasMovements || !entriesAvailable;
+    monthlyChartEmpty.textContent =
+      isDaily
+        ? "Sem transações no período selecionado"
+        : "O gráfico aparecerá quando houver movimentações realizadas.";
   }
 
   function renderExpensesDonut(context: ActivePeriodContext): void {
@@ -919,10 +1002,28 @@ export function initializeAnalyticsPage(
     renderAnalytics(false);
   });
 
+  for (const button of seriesButtons) {
+    button.addEventListener("click", () => {
+      const nextMode = button.dataset.analyticsSeries;
+      if (nextMode !== "movements" && nextMode !== "net") {
+        throw new Error("A visualização escolhida para o gráfico é inválida.");
+      }
+      if (nextMode === seriesMode) {
+        return;
+      }
+      seriesMode = nextMode;
+      for (const candidate of seriesButtons) {
+        candidate.setAttribute("aria-pressed", String(candidate === button));
+      }
+      const today = localToday();
+      renderMonthlyChart(today, currentActiveContext(today), true);
+    });
+  }
+
   for (const button of rangeButtons) {
     button.addEventListener("click", () => {
       const value = Number(button.dataset.analyticsMonths);
-      if (value !== 6 && value !== 12) {
+      if (value !== 7 && value !== 30 && value !== 6 && value !== 12) {
         throw new Error("O período escolhido para as análises é inválido.");
       }
       if (value === monthsToShow) {

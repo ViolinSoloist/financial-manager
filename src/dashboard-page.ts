@@ -2,8 +2,8 @@ import { categoryName } from "./domain/categories";
 import { calculatePeriodTotals } from "./domain/calculations";
 import { summarizeInvestments } from "./domain/investments";
 import {
+  dailyFinancialFlow,
   expensesByCategory,
-  monthlyFinancialFlow,
 } from "./domain/analytics";
 import { addMoney, formatMoney, moneyFromCents } from "./domain/money";
 import type { FinancialEntry, LocalDate } from "./domain/model";
@@ -62,16 +62,6 @@ function formatDate(date: LocalDate): string {
     timeZone: "UTC",
   })
     .format(new Date(Date.UTC(year, month - 1, day)))
-    .replace(/\./g, "");
-}
-
-function shortMonth(date: LocalDate): string {
-  const [year, month] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat("pt-BR", {
-    month: "short",
-    timeZone: "UTC",
-  })
-    .format(new Date(Date.UTC(year, month - 1, 1)))
     .replace(/\./g, "");
 }
 
@@ -141,7 +131,7 @@ export function initializeDashboardPage(
   let investmentReturnCents = moneyFromCents(0);
   let investmentsAvailable = true;
   let entriesAvailable = true;
-  let selectedPeriod: DashboardPeriod = "month";
+  let selectedPeriod: DashboardPeriod = "week";
 
   function refreshData(): void {
     const messages: string[] = [];
@@ -239,14 +229,23 @@ export function initializeDashboardPage(
 
   function renderMonthlyFlow(): void {
     const today = localToday();
-    const flows = monthlyFinancialFlow(entries, today, 6);
+    const flows = dailyFinancialFlow(entries, today, 7);
     const hasMovements = flows.some(
       (flow) => flow.incomeCents > 0 || flow.expenseCents > 0,
     );
-    flowRange.textContent = `Últimos 6 meses até ${formatDate(today)}`;
+    flowRange.textContent = `Últimos 7 dias até ${formatDate(today)}`;
     renderPointLineChart(
       flowChart,
-      flows.map((flow) => `${shortMonth(flow.month)}/${flow.month.slice(2, 4)}`),
+      flows.map((flow) => {
+        const [year, month, day] = flow.date.split("-").map(Number);
+        return new Intl.DateTimeFormat("pt-BR", {
+          day: "numeric",
+          month: "short",
+          timeZone: "UTC",
+        })
+          .format(new Date(Date.UTC(year, month - 1, day)))
+          .replace(/\./g, "");
+      }),
       [
         {
           id: "income",
@@ -263,6 +262,10 @@ export function initializeDashboardPage(
     );
     flowChart.toggleAttribute("hidden", !hasMovements);
     flowEmpty.hidden = hasMovements || !entriesAvailable;
+    flowEmpty.textContent =
+      entriesAvailable && !hasMovements
+        ? "Sem transações na última semana"
+        : "";
     flowCard.classList.toggle("is-empty", !hasMovements);
   }
 

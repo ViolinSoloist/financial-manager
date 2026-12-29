@@ -260,6 +260,15 @@ function createBackdropGroup(
   const xAxis = svgElement("g");
   xAxis.setAttribute("class", "point-line-axis");
   labels.forEach((label, index) => {
+    const stride = labels.length >= 24 ? 7 : labels.length >= 14 ? 3 : 1;
+    if (
+      labels.length > 12 &&
+      index !== 0 &&
+      index !== labels.length - 1 &&
+      index % stride !== 0
+    ) {
+      return;
+    }
     const text = svgElement("text");
     text.setAttribute("x", xForU(uForIndex(index, labels.length)).toFixed(2));
     text.setAttribute("y", "284");

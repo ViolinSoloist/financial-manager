@@ -4,6 +4,7 @@ import type { FinancialEntry } from "./model";
 import {
   classificationFlows,
   compareWithPreviousMonth,
+  dailyFinancialFlow,
   expensesByCategory,
   financialInsights,
   monthlyFinancialFlow,
@@ -33,6 +34,32 @@ function entry(
     status: options.status ?? "settled",
   };
 }
+
+describe("dailyFinancialFlow", () => {
+  it("returns every day in a rolling window, including zero days", () => {
+    const flows = dailyFinancialFlow(
+      [entry("today-income", "2026-12-23", "income", 1_000)],
+      "2026-12-23",
+      7,
+    );
+
+    expect(flows).toHaveLength(7);
+    expect(flows.map((flow) => flow.date)).toEqual([
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+    ]);
+    expect(flows.filter((flow) => flow.incomeCents === 0)).toHaveLength(6);
+  });
+
+  it("supports the 30-day analytics window", () => {
+    expect(dailyFinancialFlow([], "2026-12-23", 30)).toHaveLength(30);
+  });
+});
 
 describe("monthlyFinancialFlow", () => {
   it("returns full previous months and a current month through today only", () => {

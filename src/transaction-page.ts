@@ -480,7 +480,11 @@ export function initializeTransactionPage(
     const today = localToday();
     dateInput.max = today;
     if (timeToggle.checked && dateInput.value === today) {
-      timeInput.max = localNowTime();
+      const now = localNowTime();
+      timeInput.max = now;
+      if (timeInput.value && timeInput.value > now) {
+        timeInput.value = now;
+      }
     } else {
       timeInput.removeAttribute("max");
     }
@@ -924,11 +928,13 @@ export function initializeTransactionPage(
       ? `${Math.floor(entry.amountCents / 100)},${String(entry.amountCents % 100).padStart(2, "0")}`
       : "";
     dateInput.value = entry?.date ?? localToday();
-    timeToggle.checked = Boolean(entry?.time);
-    timeField.hidden = !entry?.time;
-    timeInput.disabled = !entry?.time;
-    timeInput.required = Boolean(entry?.time);
-    timeInput.value = entry?.time ?? "";
+    const savedTime = entry?.time;
+    const hasSavedTime = Boolean(savedTime);
+    timeToggle.checked = hasSavedTime || !entry;
+    timeField.hidden = !timeToggle.checked;
+    timeInput.disabled = !timeToggle.checked;
+    timeInput.required = timeToggle.checked;
+    timeInput.value = savedTime ?? (!entry ? localNowTime() : "");
     categoryInput.value =
       entry?.categoryId ?? categoryInput.options[0]?.value ?? "";
     descriptionInput.value =
@@ -1424,6 +1430,9 @@ export function initializeTransactionPage(
     timeInput.disabled = !timeToggle.checked;
     timeInput.required = timeToggle.checked;
     if (timeToggle.checked) {
+      if (!timeInput.value) {
+        timeInput.value = localNowTime();
+      }
       syncDateTimeLimits();
       timeInput.focus();
     } else {

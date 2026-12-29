@@ -98,8 +98,7 @@ export function dashboardPeriodRange(
       startOn = today;
       break;
     case "week": {
-      const daysSinceMonday = (date.getUTCDay() + 6) % 7;
-      startOn = addDays(today, -daysSinceMonday);
+      startOn = addDays(today, -6);
       break;
     }
     case "month":

@@ -18,6 +18,14 @@ export interface MonthlyFinancialFlow {
   readonly netCents: ReturnType<typeof moneyFromCents>;
 }
 
+export interface DailyFinancialFlow {
+  readonly date: LocalDate;
+  readonly label: string;
+  readonly incomeCents: ReturnType<typeof moneyFromCents>;
+  readonly expenseCents: ReturnType<typeof moneyFromCents>;
+  readonly netCents: ReturnType<typeof moneyFromCents>;
+}
+
 export interface AnalyticsMonthOption {
   readonly month: string;
   readonly label: string;
@@ -93,6 +101,24 @@ function monthEnd(month: LocalDate): LocalDate {
   return asLocalDate(
     new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, 0)),
   );
+}
+
+function addDays(date: LocalDate, days: number): LocalDate {
+  const parsed = utcDate(date);
+  return asLocalDate(
+    new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate() + days)),
+  );
+}
+
+function dayLabel(date: LocalDate): string {
+  const parsed = utcDate(date);
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(parsed)
+    .replace(/\./g, "");
 }
 
 function isInRange(entry: FinancialEntry, range: DateRange): boolean {
@@ -235,6 +261,36 @@ export function monthlyFinancialFlow(
       month,
       label: monthLabel(month, true),
       isPartial: month === currentMonth,
+      incomeCents: totals.incomeCents,
+      expenseCents: totals.expenseCents,
+      netCents: totals.netCashFlowCents,
+    };
+  });
+}
+
+export function dailyFinancialFlow(
+  entries: readonly FinancialEntry[],
+  today: LocalDate,
+  numberOfDays: number,
+): DailyFinancialFlow[] {
+  if (
+    !Number.isInteger(numberOfDays) ||
+    numberOfDays < 1 ||
+    numberOfDays > 30
+  ) {
+    throw new RangeError("O histórico diário deve conter entre 1 e 30 dias.");
+  }
+
+  return Array.from({ length: numberOfDays }, (_, index) => {
+    const date = addDays(today, index - numberOfDays + 1);
+    const totals = totalsForRange(entries, {
+      startOn: date,
+      endOn: date,
+      label: dayLabel(date),
+    });
+    return {
+      date,
+      label: dayLabel(date),
       incomeCents: totals.incomeCents,
       expenseCents: totals.expenseCents,
       netCents: totals.netCashFlowCents,
