@@ -4,6 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F4F7FB" />
+    <script>
+      (() => {
+        let preference = "system";
+        try {
+          const stored = localStorage.getItem("organiza.theme.preference.v1");
+          if (stored === "light" || stored === "dark") preference = stored;
+        } catch {}
+        const dark =
+          preference === "dark" ||
+          (preference === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute("content", dark ? "#10161D" : "#F4F7FB");
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Organiza — Início</title>
     <link rel="stylesheet" href="/src/styles/index.css" />
   </head>
@@ -11,7 +31,7 @@
     <section class="auth-gate" id="auth-gate" aria-labelledby="auth-gate-title">
       <div class="auth-gate-card">
         <span class="brand-mark auth-brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M7.5 12.5V27h17V12.5M13 27v-8h6v8"/></svg>
+          <img src="/icons/app-icon.svg" alt="" />
         </span>
         <p class="eyebrow">Organiza · Finanças pessoais</p>
         <h1 id="auth-gate-title">Verificando acesso</h1>
@@ -40,7 +60,7 @@
     <aside class="sidebar" aria-label="Navegação principal">
       <a class="brand" href="#home" data-route="home">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M7.5 12.5V27h17V12.5M13 27v-8h6v8"/></svg>
+          <img src="/icons/app-icon.svg" alt="" />
         </span>
         <span>Snoopinanças<small>Finanças da Paty</small></span>
       </a>
@@ -70,7 +90,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8m5 12V4m5 16v-9m5 9V6"/></svg>
           <span>Investimentos</span>
         </a>
-        <a class="nav-link" href="#settings" data-route="settings" hidden aria-hidden="true" tabindex="-1">
+        <a class="nav-link" href="#settings" data-route="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>
           <span>Configurações</span>
         </a>
@@ -88,6 +108,9 @@
     </aside>
 
     <header class="topbar">
+      <a class="topbar-brand" href="#home" data-route="home" aria-label="Ir para Início">
+        <img src="/icons/app-icon.svg" alt="" />
+      </a>
       <div class="greeting">
         <strong id="greeting-name">Organize suas finanças</strong>
         <span id="greeting-date"></span>
@@ -317,6 +340,10 @@
                 <label class="transaction-form-field" for="transaction-income-origin" id="income-origin-field" hidden>
                   <span>Nome da entrada</span>
                   <input id="transaction-income-origin" name="incomeOrigin" type="text" maxlength="120" placeholder="Ex.: salário, venda, presente" autocomplete="off" disabled />
+                </label>
+                <label class="transaction-form-field" for="transaction-income-category" id="income-category-field" hidden>
+                  <span>Categoria</span>
+                  <select id="transaction-income-category" name="incomeCategoryId" required disabled></select>
                 </label>
               </fieldset>
 
@@ -808,18 +835,58 @@
           <header class="page-intro">
             <div><p class="eyebrow">Preferências pessoais</p><h1>Configurações</h1><p class="intro-copy">Ajustes da sua experiência no Organiza.</p></div>
           </header>
-          <section class="account-settings-card" aria-labelledby="account-settings-heading">
-            <div>
-              <p class="eyebrow">Conta e dados</p>
-              <h2 id="account-settings-heading">Armazenamento financeiro</h2>
-              <p id="account-sync-status" role="status">Os dados ficam neste navegador.</p>
-              <p class="account-email" id="account-email" hidden></p>
-              <p class="account-legacy-note" id="account-legacy-note" hidden></p>
-              <p class="transaction-storage-error" id="account-error" role="alert" hidden></p>
-              <button class="entry-action" id="legacy-import-again" type="button" hidden>Importar dados antigos deste navegador</button>
+          <section class="settings-panel" aria-labelledby="theme-settings-heading">
+            <div class="settings-panel-heading">
+              <div><p class="eyebrow">Aparência</p><h2 id="theme-settings-heading">Tema</h2></div>
+              <p>Escolha como o Organiza aparece neste dispositivo.</p>
             </div>
-            <button class="entry-action remove-action" id="google-sign-out" type="button" hidden>Sair da conta Google</button>
+            <label class="settings-field" for="theme-preference">
+              <span>Preferência de tema</span>
+              <select id="theme-preference">
+                <option value="system">Sistema</option>
+                <option value="light">Claro</option>
+                <option value="dark">Escuro</option>
+              </select>
+            </label>
+            <p class="transaction-storage-error" id="theme-preference-error" role="alert" hidden></p>
           </section>
+
+          <section class="settings-panel" aria-labelledby="custom-categories-heading">
+            <div class="settings-panel-heading">
+              <div><p class="eyebrow">Organização</p><h2 id="custom-categories-heading">Categorias personalizadas</h2></div>
+              <p>Crie categorias de entrada ou saída. Elas são sincronizadas com sua conta.</p>
+            </div>
+            <form class="custom-category-form" id="custom-category-form">
+              <label class="settings-field" for="custom-category-direction">
+                <span>Tipo</span>
+                <select id="custom-category-direction" name="direction">
+                  <option value="expense">Saída</option>
+                  <option value="income">Entrada</option>
+                </select>
+              </label>
+              <label class="settings-field" for="custom-category-name">
+                <span>Nome da categoria</span>
+                <input id="custom-category-name" name="name" type="text" maxlength="40" autocomplete="off" required />
+              </label>
+              <div class="custom-category-form-actions">
+                <button class="add-transaction" type="submit" id="custom-category-submit">Adicionar categoria</button>
+                <button class="dialog-cancel" type="button" id="custom-category-cancel" hidden>Cancelar edição</button>
+              </div>
+            </form>
+            <p class="transaction-form-error" id="custom-category-error" role="alert" hidden></p>
+            <p class="transaction-feedback" id="custom-category-feedback" role="status" aria-live="polite" hidden></p>
+            <div class="custom-category-list" id="custom-category-list" aria-live="polite"></div>
+            <p class="custom-category-empty" id="custom-category-empty">Ainda não há categorias personalizadas.</p>
+          </section>
+
+          <div class="account-sync-bridge" hidden>
+            <p id="account-sync-status" role="status">Os dados ficam neste navegador.</p>
+            <p id="account-email" hidden></p>
+            <p id="account-legacy-note" hidden></p>
+            <p id="account-error" role="alert" hidden></p>
+            <button id="legacy-import-again" type="button" hidden></button>
+            <button id="google-sign-out" type="button" hidden></button>
+          </div>
           <section class="sync-conflicts-panel" id="sync-conflicts-panel" hidden aria-labelledby="sync-conflicts-heading">
             <p class="eyebrow">Revisão necessária</p>
             <h2 id="sync-conflicts-heading">Alterações em mais de um dispositivo</h2>
@@ -844,11 +911,6 @@
             <p class="transaction-feedback" id="demo-data-status" role="status" aria-live="polite" hidden></p>
             <p class="transaction-storage-error" id="demo-data-error" role="alert" hidden></p>
           </section>
-          <article class="placeholder-content">
-            <span class="placeholder-number">07</span>
-            <h2>Mais preferências serão adicionadas em etapas futuras.</h2>
-            <p>O acesso e o armazenamento da conta são apresentados acima.</p>
-          </article>
         </div>
       </section>
 
@@ -861,7 +923,7 @@
             <a class="more-link-card" href="#budgets" data-route="budgets"><strong>Orçamentos</strong><span>Limites por categoria</span></a>
             <a class="more-link-card" href="#bills" data-route="bills"><strong>Mensalidades</strong><span>Contas, assinaturas e recorrentes</span></a>
           <a class="more-link-card" href="#assets" data-route="assets"><strong>Investimentos</strong><span>Reserva e patrimônio protegido</span></a>
-            <a class="more-link-card" href="#settings" data-route="settings" hidden aria-hidden="true" tabindex="-1"><strong>Configurações</strong><span>Preferências pessoais</span></a>
+            <a class="more-link-card" href="#settings" data-route="settings"><strong>Configurações</strong><span>Preferências pessoais</span></a>
           </nav>
         </div>
       </section>

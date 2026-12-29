@@ -13,6 +13,9 @@ export interface TransactionFilters {
   readonly categoryId: string | "all";
   readonly search: string;
   readonly month?: string;
+  readonly dateFrom?: string;
+  readonly dateTo?: string;
+  readonly sortOrder?: "newest-first" | "oldest-first";
 }
 
 export interface TransactionMonthSummary {
@@ -108,6 +111,12 @@ export function filterTransactions(
       ) {
         return false;
       }
+      if (filters.dateFrom && entry.date < filters.dateFrom) {
+        return false;
+      }
+      if (filters.dateTo && entry.date > filters.dateTo) {
+        return false;
+      }
       if (filters.direction !== "all" && entry.direction !== filters.direction) {
         return false;
       }
@@ -134,10 +143,13 @@ export function filterTransactions(
 
       return true;
     })
-    .sort(
-      (first, second) =>
-        second.date.localeCompare(first.date) ||
-        (second.time ?? "").localeCompare(first.time ?? "") ||
-        first.description.localeCompare(second.description, "pt-BR"),
-    );
+    .sort((first, second) => {
+      const sortDirection = filters.sortOrder === "oldest-first" ? -1 : 1;
+      return (
+        sortDirection *
+        (second.date.localeCompare(first.date) ||
+          (second.time ?? "").localeCompare(first.time ?? "") ||
+          first.description.localeCompare(second.description, "pt-BR"))
+      );
+    });
 }

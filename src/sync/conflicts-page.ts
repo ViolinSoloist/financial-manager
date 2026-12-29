@@ -18,6 +18,8 @@ function recordDescription(record: SyncRecord | null): string {
       return `${record.value.name} · ${record.value.institution} · ${formatMoney(record.value.currentValueCents)}`;
     case "suppression":
       return "Remoção de lançamento automático";
+    case "category-catalog":
+      return `${record.value.length} categorias personalizadas`;
   }
 }
 
@@ -33,6 +35,8 @@ function kindLabel(conflict: SyncConflict): string {
       return "Reserva ou investimento";
     case "suppression":
       return "Lançamento automático removido";
+    case "category-catalog":
+      return "Categorias personalizadas";
   }
 }
 

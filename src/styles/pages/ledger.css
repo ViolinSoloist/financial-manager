@@ -849,6 +849,24 @@
   color: var(--accent-deep);
 }
 
+.ledger-sort-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ledger-sort-toggle input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--accent-primary);
+}
+
 .ledger-jump-select {
   width: 100%;
   min-height: 44px;

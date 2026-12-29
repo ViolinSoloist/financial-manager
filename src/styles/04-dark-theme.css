@@ -1,0 +1,193 @@
+[data-theme="dark"] .insight-card {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+}
+
+[data-theme="dark"] .insight-label {
+  border-color: var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .asset-tags > span {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .asset-tags > .asset-tag.restricted {
+  background: var(--color-reserve-bg);
+  color: var(--color-reserve);
+}
+
+[data-theme="dark"] .fixed-template-section .eyebrow,
+[data-theme="dark"] .fixed-template-group-empty,
+[data-theme="dark"] .fixed-template-type {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .expense-group .fixed-template-section .eyebrow,
+[data-theme="dark"] .expense-group .fixed-template-group-empty,
+[data-theme="dark"] .fixed-template-type.expense {
+  color: var(--color-expense);
+}
+
+[data-theme="dark"] .income-group .fixed-template-section .eyebrow,
+[data-theme="dark"] .income-group .fixed-template-group-empty,
+[data-theme="dark"] .fixed-template-type.income {
+  color: var(--color-income);
+}
+
+[data-theme="dark"] .fixed-template-status.is-settled {
+  background: var(--color-income-bg);
+  color: var(--color-income);
+}
+
+[data-theme="dark"] .fixed-template-status.is-pending {
+  background: var(--color-pending-bg);
+  color: var(--color-pending);
+}
+
+[data-theme="dark"] .fixed-template-countdown.is-today {
+  color: var(--color-pending);
+}
+
+[data-theme="dark"] .fixed-template-status.is-overdue {
+  background: var(--color-expense-bg);
+  color: var(--color-expense);
+}
+
+[data-theme="dark"] .fixed-template-countdown.is-overdue,
+[data-theme="dark"] .fixed-settle-error {
+  color: var(--color-expense);
+}
+
+[data-theme="dark"] .fixed-template-status.is-expired {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .fixed-template-countdown {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .fixed-template-toggle,
+[data-theme="dark"] .fixed-settle-popover,
+[data-theme="dark"] .fixed-settle-field input,
+[data-theme="dark"] .fixed-settle-cancel {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .fixed-template-toggle:hover:not(:disabled),
+[data-theme="dark"] .fixed-template-toggle[aria-expanded="true"],
+[data-theme="dark"] .fixed-template-card.is-popover-open .fixed-template-toggle {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+[data-theme="dark"] .fixed-template-toggle.is-settled {
+  border-color: var(--color-income);
+  background: var(--color-income-bg);
+  color: var(--color-income);
+}
+
+[data-theme="dark"] .fixed-template-toggle.is-settled:hover:not(:disabled) {
+  border-color: var(--color-expense);
+  background: var(--color-expense-bg);
+  color: var(--color-expense);
+}
+
+[data-theme="dark"] .fixed-template-toggle.is-settled .fixed-template-toggle-check {
+  border-color: var(--color-income);
+  background: var(--color-income);
+  color: var(--bg-app);
+}
+
+[data-theme="dark"] .fixed-settle-title,
+[data-theme="dark"] .fixed-settle-field {
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .fixed-settle-subtitle,
+[data-theme="dark"] .fixed-settle-divider {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .fixed-settle-now {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+[data-theme="dark"] .fixed-settle-now span {
+  color: var(--accent-deep);
+}
+
+[data-theme="dark"] .fixed-settle-confirm {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .fixed-settle-cancel:hover {
+  background: var(--bg-subtle);
+}
+
+[data-theme="dark"] .budget-delete-confirm {
+  border-color: var(--color-expense);
+  background: var(--color-expense-bg);
+}
+
+[data-theme="dark"] .budget-delete-confirm p {
+  color: var(--color-expense);
+}
+
+[data-theme="dark"] .budget-state.warning {
+  color: var(--color-pending);
+}
+
+[data-theme="dark"] .budget-state.exceeded {
+  color: var(--color-expense);
+}
+
+[data-theme="dark"] .budget-card.warning {
+  border-color: var(--color-pending);
+}
+
+[data-theme="dark"] .budget-card.exceeded {
+  border-color: var(--color-expense);
+}
+
+[data-theme="dark"] .transaction-dialog,
+[data-theme="dark"] dialog.transaction-dialog,
+[data-theme="dark"] .transaction-dialog input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="dark"] .transaction-dialog select,
+[data-theme="dark"] .transaction-dialog textarea,
+[data-theme="dark"] .profile-info-item,
+[data-theme="dark"] .budget-copy-preview {
+  border-color: var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .range-toggle-indicator,
+[data-theme="dark"] .budget-mode-indicator {
+  background: var(--bg-surface);
+}
+
+[data-theme="dark"] .ledger-month-tab,
+[data-theme="dark"] .ledger-month-select,
+[data-theme="dark"] .ledger-jump-select {
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .ledger-month-indicator,
+[data-theme="dark"] .nav-active-indicator {
+  background: var(--accent-soft);
+}
+
+[data-theme="dark"] .fixed-settle-backdrop:not([hidden]) {
+  background: rgb(0 0 0 / 62%);
+}

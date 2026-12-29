@@ -1,4 +1,4 @@
-import { transactionCategories } from "./domain/categories";
+import { categoryName, transactionCategories } from "./domain/categories";
 import { formatDueCountdown } from "./domain/dates";
 import {
   monthlyEquivalentCents,
@@ -431,12 +431,29 @@ export function initializeFixedTemplatesPage(
     income: requiredElement<HTMLElement>("#fixed-incomes-empty"),
   };
 
-  for (const category of transactionCategories.expense) {
-    const option = document.createElement("option");
-    option.value = category.id;
-    option.textContent = category.label;
-    categoryInput.append(option);
+  function syncCategoryOptions(selectedId = categoryInput.value): void {
+    const options = transactionCategories.expense.map((category) => {
+      const option = document.createElement("option");
+      option.value = category.id;
+      option.textContent = category.label;
+      return option;
+    });
+    if (
+      selectedId &&
+      !transactionCategories.expense.some(
+        (category) => category.id === selectedId,
+      )
+    ) {
+      const unavailable = document.createElement("option");
+      unavailable.value = selectedId;
+      unavailable.textContent =
+        categoryName(selectedId) ?? "Categoria indisponível";
+      options.push(unavailable);
+    }
+    categoryInput.replaceChildren(...options);
+    categoryInput.value = selectedId;
   }
+  syncCategoryOptions();
 
   let templates: FixedEntryTemplate[] = [];
   let transactionEntries: FinancialEntry[] = [];
@@ -1342,8 +1359,9 @@ export function initializeFixedTemplatesPage(
     amountInput.value = template
       ? `${Math.floor(template.amountCents / 100)},${String(template.amountCents % 100).padStart(2, "0")}`
       : "";
-    categoryInput.value =
-      template?.categoryId ?? categoryInput.options[0]?.value ?? "";
+    syncCategoryOptions(
+      template?.categoryId ?? categoryInput.options[0]?.value ?? "",
+    );
     expiresOnInput.value =
       template?.kind === "bill" ? template.expiresOn ?? "" : "";
     dueOnInput.value =
@@ -1450,6 +1468,10 @@ export function initializeFixedTemplatesPage(
       direction === "expense" &&
       !transactionCategories.expense.some(
         (category) => category.id === categoryId,
+      ) &&
+      !templates.some(
+        (template) =>
+          template.id === editingId && template.categoryId === categoryId,
       )
     ) {
       setFormError("Selecione uma categoria válida.");

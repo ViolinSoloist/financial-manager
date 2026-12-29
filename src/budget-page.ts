@@ -267,15 +267,30 @@ export function initializeBudgetPage(
     animation.addEventListener("cancel", cleanup);
   }
 
-  const categoryPrompt = document.createElement("option");
-  categoryPrompt.value = "";
-  categoryPrompt.textContent = "Selecione uma categoria";
-  categoryInput.append(categoryPrompt);
-  for (const category of transactionCategories.expense) {
-    const option = document.createElement("option");
-    option.value = category.id;
-    option.textContent = category.label;
-    categoryInput.append(option);
+  function syncCategoryOptions(selectedId = categoryInput.value): void {
+    const prompt = document.createElement("option");
+    prompt.value = "";
+    prompt.textContent = "Selecione uma categoria";
+    const options = transactionCategories.expense.map((category) => {
+      const option = document.createElement("option");
+      option.value = category.id;
+      option.textContent = category.label;
+      return option;
+    });
+    if (
+      selectedId &&
+      !transactionCategories.expense.some(
+        (category) => category.id === selectedId,
+      )
+    ) {
+      const unavailable = document.createElement("option");
+      unavailable.value = selectedId;
+      unavailable.textContent =
+        categoryName(selectedId) ?? "Categoria indisponível";
+      options.push(unavailable);
+    }
+    categoryInput.replaceChildren(prompt, ...options);
+    categoryInput.value = selectedId;
   }
 
   function clearError(): void {
@@ -752,7 +767,7 @@ export function initializeBudgetPage(
     populateMonthSelect(copyTargetSelect, allFormMonths, defaultTarget, false);
     syncStepperButtons(copyTargetSelect, copyTargetPrev, copyTargetNext);
 
-    categoryInput.value = budget?.categoryId ?? "";
+    syncCategoryOptions(budget?.categoryId ?? "");
     amountInput.value = budget
       ? `${Math.floor(budget.limitCents / 100)},${String(budget.limitCents % 100).padStart(2, "0")}`
       : "";
@@ -938,7 +953,16 @@ export function initializeBudgetPage(
     const category = transactionCategories.expense.find(
       (item) => item.id === categoryInput.value,
     );
-    if (!category) {
+    const retainedCategoryId =
+      editingId &&
+      budgets.some(
+        (budget) =>
+          budget.id === editingId && budget.categoryId === categoryInput.value,
+      )
+        ? categoryInput.value
+        : null;
+    const categoryId = category?.id ?? retainedCategoryId;
+    if (!categoryId) {
       formError.textContent = "Selecione uma categoria válida.";
       formError.hidden = false;
       return;
@@ -947,7 +971,7 @@ export function initializeBudgetPage(
       (budget) =>
         budget.id !== editingId &&
         budget.month === month &&
-        budget.categoryId === category.id,
+        budget.categoryId === categoryId,
     );
     if (duplicate) {
       formError.textContent =
@@ -958,7 +982,7 @@ export function initializeBudgetPage(
     const nextBudget: MonthlyBudget = {
       id: editingId ?? crypto.randomUUID(),
       month,
-      categoryId: category.id,
+      categoryId,
       limitCents: amount,
     };
     const nextBudgets = editingId

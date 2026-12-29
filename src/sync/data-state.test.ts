@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { moneyFromCents } from "../domain/money";
 import type { FinancialEntry } from "../domain/model";
 import { budgetStorageKey, saveBudgets } from "../storage/budget-repository";
+import { loadCustomCategories, saveCustomCategories } from "../storage/category-repository";
 import type { KeyValueStorage } from "../storage/transaction-repository";
 import {
   loadTransactionState,
@@ -56,6 +57,10 @@ describe("financial sync data state", () => {
   it("round-trips validated records across every supported local dataset", () => {
     const source = new MemoryStorage();
     saveTransactions([entry], source, ["fixed:deleted-once:2026-12-24"]);
+    saveCustomCategories(
+      [{ id: "custom-pets", direction: "expense", label: "Pets" }],
+      source,
+    );
     saveBudgets(
       [
         {
@@ -78,6 +83,9 @@ describe("financial sync data state", () => {
       suppressedAutomaticOccurrenceIds: ["fixed:deleted-once:2026-12-24"],
     });
     expect(destination.getItem(budgetStorageKey)).toContain('"budget-1"');
+    expect(loadCustomCategories(destination)).toEqual([
+      { id: "custom-pets", direction: "expense", label: "Pets" },
+    ]);
   });
 
   it("does not modify local records when a remote payload is invalid", () => {

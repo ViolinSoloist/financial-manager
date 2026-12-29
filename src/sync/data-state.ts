@@ -3,6 +3,12 @@ import type {
   FinancialEntry,
   FixedEntryTemplate,
 } from "../domain/model";
+import {
+  getCustomTransactionCategories,
+  isCustomTransactionCategoryList,
+  setCustomTransactionCategories,
+} from "../domain/categories";
+import type { CustomTransactionCategory } from "../domain/categories";
 import type { MonthlyBudget } from "../domain/budgets";
 import {
   budgetStorageKey,
@@ -23,6 +29,11 @@ import {
   saveInvestments,
 } from "../storage/investment-repository";
 import {
+  categoryStorageKey,
+  loadCustomCategories,
+  saveCustomCategories,
+} from "../storage/category-repository";
+import {
   isFinancialEntry,
   loadTransactionState,
   saveTransactions,
@@ -35,7 +46,8 @@ export type SyncRecordKind =
   | "template"
   | "budget"
   | "asset"
-  | "suppression";
+  | "suppression"
+  | "category-catalog";
 
 interface SyncRecordBase<Kind extends SyncRecordKind, Value> {
   readonly key: string;
@@ -49,7 +61,8 @@ export type SyncRecord =
   | SyncRecordBase<"template", FixedEntryTemplate>
   | SyncRecordBase<"budget", MonthlyBudget>
   | SyncRecordBase<"asset", FinancialAsset>
-  | SyncRecordBase<"suppression", true>;
+  | SyncRecordBase<"suppression", true>
+  | SyncRecordBase<"category-catalog", readonly CustomTransactionCategory[]>;
 
 export interface SyncWritableStorage extends KeyValueStorage {
   removeItem(key: string): void;
@@ -76,6 +89,7 @@ const storageKeys = [
   fixedTemplateStorageKey,
   budgetStorageKey,
   investmentStorageKey,
+  categoryStorageKey,
 ] as const;
 
 export class SyncDataError extends Error {
@@ -96,6 +110,7 @@ export function readSyncRecords(
   const templates = loadFixedTemplates(storage);
   const monthlyBudgets = loadBudgets(storage);
   const assets = loadInvestments(storage);
+  const customCategories = loadCustomCategories(storage);
   const records = [
     ...transactionState.entries.map((entry) => ({
       key: syncRecordKey("transaction", entry.id),
@@ -129,6 +144,16 @@ export function readSyncRecords(
       id: asset.id,
       value: asset,
     })),
+    ...(customCategories.length > 0
+      ? [
+          {
+            key: syncRecordKey("category-catalog", "custom"),
+            kind: "category-catalog" as const,
+            id: "custom",
+            value: customCategories,
+          },
+        ]
+      : []),
   ];
   return new Map(records.map((record) => [record.key, record]));
 }
@@ -143,7 +168,8 @@ function isSyncRecordKind(value: unknown): value is SyncRecordKind {
     value === "template" ||
     value === "budget" ||
     value === "asset" ||
-    value === "suppression"
+    value === "suppression" ||
+    value === "category-catalog"
   );
 }
 
@@ -176,13 +202,18 @@ export function validateSyncRecord(value: unknown): value is SyncRecord {
       return isFinancialAsset(value.value) && value.value.id === value.id;
     case "suppression":
       return value.value === true;
+    case "category-catalog":
+      return (
+        value.id === "custom" &&
+        isCustomTransactionCategoryList(value.value)
+      );
     default:
       return false;
   }
 }
 
 function makeMemoryStorage(): {
-  readonly storage: KeyValueStorage;
+  readonly storage: SyncWritableStorage;
   readonly values: Map<string, string>;
 } {
   const values = new Map<string, string>();
@@ -192,6 +223,9 @@ function makeMemoryStorage(): {
       getItem: (key) => values.get(key) ?? null,
       setItem: (key, value) => {
         values.set(key, value);
+      },
+      removeItem: (key) => {
+        values.delete(key);
       },
     },
   };
@@ -206,6 +240,7 @@ export function writeSyncRecords(
   const budgets: MonthlyBudget[] = [];
   const assets: FinancialAsset[] = [];
   const suppressions: string[] = [];
+  let customCategories: readonly CustomTransactionCategory[] = [];
 
   for (const [key, record] of records) {
     if (key !== record.key || !validateSyncRecord(record)) {
@@ -229,14 +264,25 @@ export function writeSyncRecords(
       case "suppression":
         suppressions.push(record.id);
         break;
+      case "category-catalog":
+        customCategories = record.value;
+        break;
     }
   }
 
+  const previousCategories = getCustomTransactionCategories();
+  setCustomTransactionCategories(customCategories);
   const staged = makeMemoryStorage();
-  saveTransactions(entries, staged.storage, suppressions);
-  saveFixedTemplates(templates, staged.storage);
-  saveBudgets(budgets, staged.storage);
-  saveInvestments(assets, staged.storage);
+  try {
+    saveTransactions(entries, staged.storage, suppressions);
+    saveFixedTemplates(templates, staged.storage);
+    saveBudgets(budgets, staged.storage);
+    saveInvestments(assets, staged.storage);
+    saveCustomCategories(customCategories, staged.storage);
+  } catch (cause) {
+    setCustomTransactionCategories(previousCategories);
+    throw cause;
+  }
 
   const previous = new Map(
     storageKeys.map((key) => [key, storage.getItem(key)] as const),
@@ -245,6 +291,10 @@ export function writeSyncRecords(
     for (const key of storageKeys) {
       const value = staged.values.get(key);
       if (value === undefined) {
+        if (key === categoryStorageKey) {
+          storage.removeItem(key);
+          continue;
+        }
         throw new SyncDataError("A preparação local da sincronização falhou.");
       }
       storage.setItem(key, value);
@@ -262,6 +312,7 @@ export function writeSyncRecords(
         rollbackErrors.push(rollbackError);
       }
     }
+    setCustomTransactionCategories(previousCategories);
     throw new SyncDataError(
       rollbackErrors.length === 0
         ? "Não foi possível atualizar os dados locais. A versão anterior foi restaurada."
@@ -415,9 +466,11 @@ export function recordCountByKind(
     budget: 0,
     asset: 0,
     suppression: 0,
+    "category-catalog": 0,
   };
   for (const record of records.values()) {
-    counts[record.kind] += 1;
+    counts[record.kind] +=
+      record.kind === "category-catalog" ? record.value.length : 1;
   }
   return counts;
 }

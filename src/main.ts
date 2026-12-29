@@ -6,6 +6,7 @@ import { firebaseConfigFromEnvironment } from "./firebase-config";
 import { notifyFinancialDataChanged } from "./financial-data-events";
 import { initializeFixedTemplatesPage } from "./fixed-templates-page";
 import { initializeInvestmentPage } from "./investment-page";
+import { initializeSettingsPage, loadCategoryCatalog } from "./settings-page";
 import { initializeTransactionPage } from "./transaction-page";
 import { navigationRouteFor, routeFromHash } from "./routes";
 import {
@@ -270,6 +271,7 @@ function renderRoute(): void {
 }
 
 function initializeApplication(storage: RemovableKeyValueStorage): void {
+  initializeSettingsPage(storage);
   const fixedTemplateCatalog = initializeFixedTemplatesPage(storage);
   initializeTransactionPage(fixedTemplateCatalog, storage);
   initializeDashboardPage(fixedTemplateCatalog, storage);
@@ -337,6 +339,7 @@ function summarizeLegacyData(
     `${counts.template} ${counts.template === 1 ? "compromisso" : "compromissos"}`,
     `${counts.budget} ${counts.budget === 1 ? "orçamento" : "orçamentos"}`,
     `${counts.asset} ${counts.asset === 1 ? "saldo financeiro" : "saldos financeiros"}`,
+    `${counts["category-catalog"]} ${counts["category-catalog"] === 1 ? "categoria personalizada" : "categorias personalizadas"}`,
   ].join(" · ");
 }
 
@@ -369,6 +372,7 @@ async function startFirebaseSession(
 
   if (!applicationInitialized) {
     try {
+      loadCategoryCatalog(storage);
       const { FirebaseFinancialSync } = await import("./sync/firebase-sync");
       const renderConflicts = initializeConflictResolutionPage(
         async (key, choice) => {
@@ -421,6 +425,7 @@ function showLegacyMigration(
   legacyMigrationError.hidden = true;
   legacyMigrateButton.disabled = false;
   try {
+    loadCategoryCatalog(window.localStorage);
     const records = readLegacyFinancialRecords(window.localStorage);
     const counts = recordCountByKind(records);
     legacyMigrationSummary.textContent =

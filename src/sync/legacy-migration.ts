@@ -1,5 +1,6 @@
 import { mergeSyncRecords, readSyncRecordsSafely, writeSyncRecords } from "./data-state";
 import type { SyncRecord, SyncWritableStorage } from "./data-state";
+import { categoryStorageKey } from "../storage/category-repository";
 
 export const legacyMigrationDecisionKey = "organiza.firebase-migration.v1";
 export const legacyMigrationOwnerKey = "organiza.firebase-migration-owner.v1";
@@ -9,6 +10,7 @@ const legacyDataKeys = [
   "organiza.fixed-templates.v1",
   "organiza.budgets.v1",
   "organiza.assets.v1",
+  categoryStorageKey,
 ] as const;
 
 export interface LegacyMigrationSummary {

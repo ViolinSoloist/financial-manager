@@ -232,12 +232,12 @@
 
 .budget-state.warning {
   background: var(--color-pending-bg);
-  color: #754A06;
+  color: var(--color-pending);
 }
 
 .budget-state.exceeded {
   background: var(--color-expense-bg);
-  color: #842A24;
+  color: var(--color-expense);
 }
 
 .budget-card-amounts {
@@ -590,7 +590,7 @@
   gap: 10px;
   margin-top: 14px;
   padding: 13px 14px;
-  border: 1px solid #D89B96;
+  border: 1px solid var(--color-expense);
   border-radius: var(--radius-md);
   background: var(--color-expense-bg);
 }
@@ -601,7 +601,7 @@
 
 .budget-delete-confirm p {
   margin: 0;
-  color: #752821;
+  color: var(--color-expense);
   font-size: 0.96rem;
   font-weight: 600;
 }

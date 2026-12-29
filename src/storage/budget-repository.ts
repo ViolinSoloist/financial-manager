@@ -1,4 +1,3 @@
-import { transactionCategories } from "../domain/categories";
 import { isLocalMonth } from "../domain/budgets";
 import { moneyFromCents } from "../domain/money";
 import type { MonthlyBudget } from "../domain/budgets";
@@ -23,12 +22,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function validCategory(categoryId: unknown): categoryId is string {
-  return (
-    typeof categoryId === "string" &&
-    transactionCategories.expense.some(
-      (category) => category.id === categoryId,
-    )
-  );
+  return typeof categoryId === "string" && categoryId.length > 0;
 }
 
 export function isMonthlyBudget(value: unknown): value is MonthlyBudget {

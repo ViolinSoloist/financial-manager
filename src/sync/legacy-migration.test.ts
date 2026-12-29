@@ -7,6 +7,11 @@ import {
   transactionStorageKey,
 } from "../storage/transaction-repository";
 import {
+  categoryStorageKey,
+  loadCustomCategories,
+  saveCustomCategories,
+} from "../storage/category-repository";
+import {
   migrateLegacyFinancialRecords,
   readLegacyFinancialRecords,
 } from "./legacy-migration";
@@ -85,5 +90,25 @@ describe("legacy financial data migration", () => {
     ).toThrow("não passaram pela validação");
     expect(accountData.getItem(transactionStorageKey)).toBe(before);
     expect(oldBrowserData.getItem(transactionStorageKey)).toBe("{invalid");
+  });
+
+  it("migrates custom categories even when there are no financial entries", () => {
+    const oldBrowserData = new MemoryStorage();
+    const accountData = new MemoryStorage();
+    saveCustomCategories(
+      [{ id: "custom-garden", direction: "expense", label: "Jardim" }],
+      oldBrowserData,
+    );
+
+    expect(oldBrowserData.getItem(categoryStorageKey)).not.toBeNull();
+    const result = migrateLegacyFinancialRecords(oldBrowserData, accountData);
+
+    expect(result.imported).toBe(1);
+    expect(loadCustomCategories(accountData)).toEqual([
+      { id: "custom-garden", direction: "expense", label: "Jardim" },
+    ]);
+    expect(loadCustomCategories(oldBrowserData)).toEqual(
+      loadCustomCategories(accountData),
+    );
   });
 });

@@ -46,6 +46,12 @@ function localToday(): string {
   return `${year}-${month}-${day}`;
 }
 
+function localDateDaysAgo(date: string, days: number): string {
+  const utcDate = new Date(`${date}T00:00:00Z`);
+  utcDate.setUTCDate(utcDate.getUTCDate() - days);
+  return utcDate.toISOString().slice(0, 10);
+}
+
 function localNowTime(): string {
   const now = new Date();
   const hours = String(now.getHours()).padStart(2, "0");
@@ -224,6 +230,10 @@ export function initializeTransactionPage(
   const incomeOriginInput = requiredElement<HTMLInputElement>(
     "#transaction-income-origin",
   );
+  const incomeCategoryField =
+    requiredElement<HTMLElement>("#income-category-field");
+  const incomeCategoryInput =
+    requiredElement<HTMLSelectElement>("#transaction-income-category");
   const formError = requiredElement<HTMLElement>("#transaction-form-error");
   const storageError = requiredElement<HTMLElement>(
     "#transaction-storage-error",
@@ -410,7 +420,29 @@ export function initializeTransactionPage(
     filterGrid.append(button);
     filterButtons.set(definition.id, { button, count });
   }
-  filterSection.append(filterLabel, filterGrid);
+  const sortToggleLabel = document.createElement("label");
+  sortToggleLabel.className = "ledger-sort-toggle";
+  const sortToggle = document.createElement("input");
+  sortToggle.type = "checkbox";
+  const sortToggleText = document.createElement("span");
+  sortToggleText.textContent = "Mais antigos primeiro";
+  sortToggleLabel.append(sortToggle, sortToggleText);
+  const lastSevenDaysToggleLabel = document.createElement("label");
+  lastSevenDaysToggleLabel.className = "ledger-sort-toggle";
+  const lastSevenDaysToggle = document.createElement("input");
+  lastSevenDaysToggle.type = "checkbox";
+  const lastSevenDaysToggleText = document.createElement("span");
+  lastSevenDaysToggleText.textContent = "Últimos 7 dias";
+  lastSevenDaysToggleLabel.append(
+    lastSevenDaysToggle,
+    lastSevenDaysToggleText,
+  );
+  filterSection.append(
+    filterLabel,
+    filterGrid,
+    lastSevenDaysToggleLabel,
+    sortToggleLabel,
+  );
 
   const jumpDivider = document.createElement("div");
   jumpDivider.className = "ledger-summary-divider";
@@ -450,12 +482,37 @@ export function initializeTransactionPage(
     actionGrid.parentElement?.classList.add("transactions-desktop-layout");
   }
 
-  for (const category of transactionCategories.expense) {
-    const option = document.createElement("option");
-    option.value = category.id;
-    option.textContent = category.label;
-    categoryInput.append(option);
+  function syncCategoryOptions(
+    select: HTMLSelectElement,
+    categoryDirection: TransactionDirection,
+    selectedId?: string,
+  ): void {
+    const selected = selectedId ?? select.value;
+    select.replaceChildren(
+      ...transactionCategories[categoryDirection].map((category) => {
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent = category.label;
+        return option;
+      }),
+    );
+    if (selected) {
+      if (
+        !transactionCategories[categoryDirection].some(
+          (category) => category.id === selected,
+        )
+      ) {
+        const option = document.createElement("option");
+        option.value = selected;
+        option.textContent = categoryName(selected) ?? "Categoria indisponível";
+        select.append(option);
+      }
+      select.value = selected;
+    }
   }
+
+  syncCategoryOptions(categoryInput, "expense");
+  syncCategoryOptions(incomeCategoryInput, "income");
 
   let entries: FinancialEntry[] = [];
   let suppressedAutomaticOccurrenceIds: string[] = [];
@@ -463,6 +520,8 @@ export function initializeTransactionPage(
   let editingId: string | null = null;
   let direction: TransactionDirection = "expense";
   let activeFilter: LedgerFilter = "all";
+  let oldestFirst = false;
+  let lastSevenDaysOnly = false;
   let listHeightAnimation: Animation | null = null;
   let listSlideAnimation: Animation | null = null;
   let highlightTimeoutId: number | null = null;
@@ -707,12 +766,13 @@ export function initializeTransactionPage(
   }
 
   function syncSummaryPanel(
-    monthKey: string | null,
-    monthEntries: readonly FinancialEntry[],
+    periodLabel: string | null,
+    periodEntries: readonly FinancialEntry[],
     dayOptions: ReadonlyArray<{ date: string; count: number }>,
     today: string,
+    showEmptyPeriod: boolean,
   ): void {
-    if (!monthKey || monthEntries.length === 0) {
+    if (!periodLabel || (periodEntries.length === 0 && !showEmptyPeriod)) {
       summaryPanel.hidden = true;
       ledgerWorkspace.classList.add("is-empty");
       jumpDaySelect.replaceChildren();
@@ -722,13 +782,13 @@ export function initializeTransactionPage(
 
     summaryPanel.hidden = false;
     ledgerWorkspace.classList.remove("is-empty");
-    summaryMonthTitle.textContent = formatMonthLongLabel(monthKey);
+    summaryMonthTitle.textContent = periodLabel;
 
     const incomeCents = sumEntriesCents(
-      monthEntries.filter((entry) => entry.direction === "income"),
+      periodEntries.filter((entry) => entry.direction === "income"),
     );
     const expenseCents = sumEntriesCents(
-      monthEntries.filter((entry) => entry.direction === "expense"),
+      periodEntries.filter((entry) => entry.direction === "expense"),
     );
     const balanceCents = incomeCents - expenseCents;
 
@@ -744,15 +804,15 @@ export function initializeTransactionPage(
     balanceSummaryRow.value.classList.toggle("is-positive", balanceCents > 0);
     balanceSummaryRow.value.classList.toggle("is-negative", balanceCents < 0);
 
-    const incomeCount = monthEntries.filter(
+    const incomeCount = periodEntries.filter(
       (entry) => entry.direction === "income",
     ).length;
-    const expenseCount = monthEntries.filter(
+    const expenseCount = periodEntries.filter(
       (entry) => entry.direction === "expense",
     ).length;
 
     const filterCounts: Record<LedgerFilter, number> = {
-      all: monthEntries.length,
+      all: periodEntries.length,
       income: incomeCount,
       expense: expenseCount,
     };
@@ -895,6 +955,9 @@ export function initializeTransactionPage(
     incomeOriginField.hidden = isExpense;
     incomeOriginInput.disabled = isExpense;
     incomeOriginInput.required = !isExpense;
+    incomeCategoryField.hidden = isExpense;
+    incomeCategoryInput.disabled = isExpense;
+    incomeCategoryInput.required = !isExpense;
     submitButton.disabled = false;
     submitButton.textContent = editingId
       ? "Salvar alterações"
@@ -912,6 +975,20 @@ export function initializeTransactionPage(
     }
 
     form.reset();
+    syncCategoryOptions(
+      categoryInput,
+      "expense",
+      entry?.direction === "expense" ? entry.categoryId : undefined,
+    );
+    syncCategoryOptions(
+      incomeCategoryInput,
+      "income",
+      entry?.direction === "income"
+        ? entry.categoryId
+        : !entry && nextDirection === "income"
+          ? "other-income"
+          : undefined,
+    );
     clearFormError();
     editingId = entry?.id ?? null;
     direction = entry?.direction ?? nextDirection;
@@ -1096,10 +1173,17 @@ export function initializeTransactionPage(
       emptyTitle.textContent = "Nenhum lançamento neste filtro.";
     }
     if (emptyCopy) {
+      const periodDescription = lastSevenDaysOnly
+        ? "nos últimos 7 dias."
+        : "neste mês.";
       emptyCopy.textContent =
         activeFilter === "income"
-          ? "Não há entradas registradas neste mês."
-          : "Não há saídas registradas neste mês.";
+          ? `Não há entradas registradas ${periodDescription}`
+          : activeFilter === "expense"
+            ? `Não há saídas registradas ${periodDescription}`
+            : lastSevenDaysOnly
+              ? "Não há lançamentos nos últimos 7 dias."
+              : "Não há lançamentos neste mês.";
     }
     clearFilterButton.hidden = false;
   }
@@ -1156,8 +1240,19 @@ export function initializeTransactionPage(
       search: "",
       month: nextMonth ?? undefined,
     });
+    const periodEntries = lastSevenDaysOnly
+      ? filterTransactions(settledEntries, {
+          direction: "all",
+          classification: "all",
+          status: "settled",
+          categoryId: "all",
+          search: "",
+          dateFrom: localDateDaysAgo(today, 6),
+          dateTo: today,
+        })
+      : monthEntries;
 
-    const filteredEntries = filterTransactions(monthEntries, {
+    const filteredEntries = filterTransactions(periodEntries, {
       direction:
         activeFilter === "income" || activeFilter === "expense"
           ? activeFilter
@@ -1166,7 +1261,8 @@ export function initializeTransactionPage(
       status: "settled",
       categoryId: "all",
       search: "",
-      month: nextMonth ?? undefined,
+      ...(lastSevenDaysOnly ? {} : { month: nextMonth ?? undefined }),
+      sortOrder: oldestFirst ? "oldest-first" : "newest-first",
     });
 
     const groupedChildren: HTMLElement[] = [];
@@ -1193,16 +1289,29 @@ export function initializeTransactionPage(
     }
 
     syncMonthControls(monthSummaries, nextMonth, shouldSlide);
-    syncSummaryPanel(nextMonth, monthEntries, dayOptions, today);
+    monthControls.hidden = lastSevenDaysOnly || monthControls.hidden;
+    syncSummaryPanel(
+      lastSevenDaysOnly
+        ? "Últimos 7 dias"
+        : nextMonth
+          ? formatMonthLongLabel(nextMonth)
+          : null,
+      periodEntries,
+      dayOptions,
+      today,
+      lastSevenDaysOnly,
+    );
     transactionList.replaceChildren(...groupedChildren);
     transactionList.hidden = filteredEntries.length === 0;
-    syncEmptyState(monthEntries.length > 0);
+    syncEmptyState(
+      lastSevenDaysOnly ? settledEntries.length > 0 : monthEntries.length > 0,
+    );
     emptyState.hidden = filteredEntries.length > 0;
 
     resultCount.textContent =
-      activeFilter === "all" || monthEntries.length === 0
+      activeFilter === "all" || periodEntries.length === 0
         ? formatEntryCount(filteredEntries.length)
-        : `${filteredEntries.length} de ${formatEntryCount(monthEntries.length)}`;
+        : `${filteredEntries.length} de ${formatEntryCount(periodEntries.length)}`;
 
     if (shouldSlide && previousMonth && nextMonth) {
       animateListTransition(
@@ -1256,19 +1365,56 @@ export function initializeTransactionPage(
       const category = transactionCategories.expense.find(
         (item) => item.id === categoryInput.value,
       );
-      if (!category) {
+      const retainedCategoryId =
+        editingId &&
+        entries.some(
+          (item) =>
+            item.id === editingId && item.categoryId === categoryInput.value,
+        )
+          ? categoryInput.value
+          : null;
+      if (!category && !retainedCategoryId) {
         setFormError("Selecione uma categoria para o gasto.");
         return null;
       }
-      categoryId = category.id;
-      description = descriptionInput.value.trim() || category.label;
+      const selectedCategoryId = category?.id ?? retainedCategoryId;
+      if (!selectedCategoryId) {
+        setFormError("Selecione uma categoria para o gasto.");
+        return null;
+      }
+      categoryId = selectedCategoryId;
+      description = descriptionInput.value.trim();
+      if (!description) {
+        description = category?.label ?? categoryName(categoryId) ?? "Gasto";
+      }
     } else {
       description = incomeOriginInput.value.trim();
       if (!description) {
         setFormError("Informe o nome ou a origem deste ganho.");
         return null;
       }
-      categoryId = "other-income";
+      const category = transactionCategories.income.find(
+        (item) => item.id === incomeCategoryInput.value,
+      );
+      const retainedCategoryId =
+        editingId &&
+        entries.some(
+          (item) =>
+            item.id === editingId &&
+            item.categoryId === incomeCategoryInput.value,
+        )
+          ? incomeCategoryInput.value
+          : null;
+      if (!category && !retainedCategoryId) {
+        setFormError("Selecione uma categoria para o ganho.");
+        return null;
+      }
+      const selectedCategoryId = category?.id ?? retainedCategoryId;
+      if (!selectedCategoryId) {
+        setFormError("Selecione uma categoria para o ganho.");
+        return null;
+      }
+      categoryId = selectedCategoryId;
     }
 
     return {
@@ -1362,8 +1508,24 @@ export function initializeTransactionPage(
     });
   }
 
+  sortToggle.addEventListener("change", () => {
+    oldestFirst = sortToggle.checked;
+    renderTransactions({ animateFilter: true });
+  });
+
+  lastSevenDaysToggle.addEventListener("change", () => {
+    lastSevenDaysOnly = lastSevenDaysToggle.checked;
+    renderTransactions({ animateFilter: true });
+  });
+
   clearFilterButton.addEventListener("click", () => {
-    setLedgerFilter("all");
+    const hasActiveFilter = activeFilter !== "all" || lastSevenDaysOnly;
+    activeFilter = "all";
+    lastSevenDaysOnly = false;
+    lastSevenDaysToggle.checked = false;
+    if (hasActiveFilter) {
+      renderTransactions({ animateFilter: true });
+    }
   });
 
   jumpDaySelect.addEventListener("change", () => {

@@ -493,7 +493,7 @@
 
 .flow-chart .point-line-series.income .point-line-path,
 .flow-chart .point-line-series.income .point-line-point {
-  stroke: var(--accent-primary);
+  stroke: var(--color-income);
 }
 
 .flow-chart .point-line-series.expense .point-line-path,
@@ -510,7 +510,7 @@
 }
 
 .flow-chart .point-line-series.income .point-line-area {
-  fill: var(--accent-primary);
+  fill: var(--color-income);
 }
 
 .analytics-month-chart .point-line-series.income .point-line-path,
@@ -867,6 +867,10 @@
     left: 0;
     gap: 8px;
     padding: 8px 13px;
+  }
+
+  .topbar-brand {
+    display: block;
   }
 
   .greeting {
