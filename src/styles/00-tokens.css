@@ -1,0 +1,44 @@
+:root {
+  --bg-app: #F4F7FB;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EBF1F8;
+  --border-default: #CBD5E1;
+  --border-strong: #94A6BD;
+  --text-primary: #10243E;
+  --text-secondary: #425670;
+  --text-muted: #596D87;
+  --accent-primary: #1D5A96;
+  --accent-primary-hover: #164778;
+  --accent-deep: #163D63;
+  --accent-soft: #DCEAF8;
+  --color-income: #1B6B4F;
+  --color-income-bg: #E6F4EE;
+  --color-expense: #A83B32;
+  --color-expense-bg: #FCECEB;
+  --color-pending: #945D0A;
+  --color-pending-bg: #FEF5E4;
+  --color-reserve: #2B4C7E;
+  --color-reserve-bg: #EBF0F7;
+  --color-invest: #0E6B7B;
+  --color-invest-bg: #E5F3F5;
+  --stamp-bg: #FBF3E0;
+  --stamp-text: #7A4E0B;
+  --stamp-border: #C99A3B;
+  --font-display: "Source Serif 4", Georgia, serif;
+  --font-body: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --text-caption: 0.875rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-kpi: 1.75rem;
+  --text-title: 1.875rem;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --sidebar-width: 264px;
+  --topbar-height: 88px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
