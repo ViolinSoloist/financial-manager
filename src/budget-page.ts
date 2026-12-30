@@ -3,9 +3,17 @@ import {
   isLocalMonth,
   unbudgetedExpenseTotals,
 } from "./domain/budgets";
+import {
+  monthlyReportingEntriesAsFinancialEntries,
+  selectReportingEntries,
+} from "./domain/credit-cards";
 import { categoryName, transactionCategories } from "./domain/categories";
 import { formatMoney, moneyFromCents, parseBrlMoney } from "./domain/money";
-import type { FinancialEntry, LocalDate } from "./domain/model";
+import type {
+  FinancialEntry,
+  LocalDate,
+  ReportingBasis,
+} from "./domain/model";
 import type { MonthlyBudget } from "./domain/budgets";
 import {
   financialDataChangedEvent,
@@ -22,6 +30,17 @@ import {
   TransactionStorageError,
 } from "./storage/transaction-repository";
 import type { KeyValueStorage } from "./storage/transaction-repository";
+import {
+  CreditLedgerStorageError,
+  creditLedgerStorageKey,
+  loadCreditLedger,
+} from "./storage/credit-ledger-repository";
+import type { CreditLedgerData } from "./storage/credit-ledger-repository";
+import {
+  loadReportingBasis,
+  ReportingBasisStorageError,
+  reportingBasisStorageKey,
+} from "./storage/reporting-basis-repository";
 
 type DialogMode = "single" | "copy";
 
@@ -153,6 +172,9 @@ export function initializeBudgetPage(
   const feedback = requiredElement<HTMLElement>("#budget-feedback");
   const limitTotal = requiredElement<HTMLElement>("#budget-total-limit");
   const spentTotal = requiredElement<HTMLElement>("#budget-total-spent");
+  const spentHeading =
+    requiredElement<HTMLElement>("#budget-spent-heading");
+  const spentNote = requiredElement<HTMLElement>("#budget-spent-note");
   const caption = requiredElement<HTMLElement>("#budget-period-caption");
   const list = requiredElement<HTMLElement>("#budget-list");
   const emptyState = requiredElement<HTMLElement>("#budget-empty");
@@ -164,11 +186,42 @@ export function initializeBudgetPage(
 
   let budgets: MonthlyBudget[] = [];
   let entries: FinancialEntry[] = [];
+  let creditLedger: CreditLedgerData = {
+    cards: [],
+    purchases: [],
+    installments: [],
+    payments: [],
+  };
+  let reportingBasis: ReportingBasis = "cash";
   let selectedMonth = localToday().slice(0, 7);
   let editingId: string | null = null;
   let dialogMode: DialogMode = "single";
   let budgetsAvailable = true;
   let transactionsAvailable = true;
+  let creditLedgerAvailable = true;
+  let reportingBasisAvailable = true;
+
+  function reportingAvailable(): boolean {
+    return (
+      transactionsAvailable &&
+      creditLedgerAvailable &&
+      reportingBasisAvailable
+    );
+  }
+
+  function monthlyReportingEntries(): FinancialEntry[] {
+    if (!reportingAvailable()) {
+      return [];
+    }
+    return monthlyReportingEntriesAsFinancialEntries(
+      selectReportingEntries(
+        entries,
+        creditLedger,
+        reportingBasis,
+        "monthly",
+      ),
+    );
+  }
 
   // helpers de fechamento
   let closeTimer: number | null = null;
@@ -309,11 +362,14 @@ export function initializeBudgetPage(
   }
 
   function availableMonths(): string[] {
-    const existing = existingBudgetMonthsDesc();
-    if (existing.length === 0) {
-      return [localToday().slice(0, 7)];
+    const months = new Set([
+      ...existingBudgetMonthsDesc(),
+      ...monthlyReportingEntries().map((entry) => entry.date.slice(0, 7)),
+    ]);
+    if (months.size === 0) {
+      months.add(localToday().slice(0, 7));
     }
-    return existing;
+    return [...months].sort((first, second) => second.localeCompare(first));
   }
 
   function planningMonthOptions(extraMonths: string[] = []): string[] {
@@ -433,6 +489,42 @@ export function initializeBudgetPage(
         throw error;
       }
     }
+    try {
+      creditLedger = loadCreditLedger(storage);
+      creditLedgerAvailable = true;
+    } catch (error) {
+      creditLedgerAvailable = false;
+      if (
+        error instanceof CreditLedgerStorageError ||
+        error instanceof DOMException
+      ) {
+        errors.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar as compras de cartão salvas.",
+        );
+      } else {
+        throw error;
+      }
+    }
+    try {
+      reportingBasis = loadReportingBasis(storage);
+      reportingBasisAvailable = true;
+    } catch (error) {
+      reportingBasisAvailable = false;
+      if (
+        error instanceof ReportingBasisStorageError ||
+        error instanceof DOMException
+      ) {
+        errors.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar a base dos relatórios.",
+        );
+      } else {
+        throw error;
+      }
+    }
     errorMessage.textContent = errors.join(" ");
     errorMessage.hidden = errors.length === 0;
     render();
@@ -513,7 +605,12 @@ export function initializeBudgetPage(
   }
 
   function renderUnbudgeted(month: string): void {
-    const totals = unbudgetedExpenseTotals(budgets, entries, month);
+    const available = reportingAvailable();
+    const totals = unbudgetedExpenseTotals(
+      budgets,
+      monthlyReportingEntries(),
+      month,
+    );
     const ordered = [...totals].sort((first, second) => second[1] - first[1]);
     unbudgetedList.replaceChildren(
       ...ordered.map(([categoryId, amount]) => {
@@ -528,9 +625,14 @@ export function initializeBudgetPage(
       }),
     );
     unbudgetedList.hidden = ordered.length === 0;
-    unbudgetedEmpty.hidden = ordered.length > 0 || !transactionsAvailable;
+    unbudgetedEmpty.hidden = ordered.length > 0 || !available;
+    unbudgetedEmpty.textContent = available
+      ? reportingBasis === "accrual"
+        ? "Nenhuma despesa por competência fora dos orçamentos neste mês."
+        : "Nenhuma despesa paga fora dos orçamentos neste mês."
+      : "Dados do relatório indisponíveis.";
     unbudgetedHeading.textContent =
-      ordered.length === 0
+      available && ordered.length === 0
         ? "Sem gastos fora dos orçamentos"
         : "Gastos sem orçamento";
   }
@@ -540,10 +642,23 @@ export function initializeBudgetPage(
     if (!isLocalMonth(month)) {
       throw new Error("O mês selecionado para os orçamentos é inválido.");
     }
-    caption.textContent = `Limites e movimentações de ${monthName(month)}.`;
-    const progress = budgetProgress(budgets, entries, month);
-    const totalLimit = progress.reduce(
-      (total, item) => total + item.budget.limitCents,
+    const basisCaption =
+      reportingBasis === "accrual"
+        ? "Competência · parcelas no mês da fatura"
+        : "Caixa · despesas no pagamento";
+    caption.textContent = `Limites de ${monthName(month)} · base ${basisCaption}.`;
+    spentHeading.textContent =
+      reportingBasis === "accrual" ? "Gastos na competência" : "Gastos realizados";
+    spentNote.textContent =
+      reportingBasis === "accrual"
+        ? "Parcelas agrupadas pelo mês da fatura"
+        : "Despesas pagas, incluindo parcelas de faturas quitadas";
+    const reportEntries = monthlyReportingEntries();
+    const progress = budgetProgress(budgets, reportEntries, month);
+    const totalLimit = budgets
+      .filter((budget) => budget.month === month)
+      .reduce(
+      (total, budget) => total + budget.limitCents,
       0,
     );
     const totalSpent = progress.reduce(
@@ -553,14 +668,14 @@ export function initializeBudgetPage(
     limitTotal.textContent = budgetsAvailable
       ? formatMoney(moneyFromCents(totalLimit))
       : "—";
-    spentTotal.textContent = transactionsAvailable
+    spentTotal.textContent = reportingAvailable()
       ? formatMoney(moneyFromCents(totalSpent))
       : "—";
     list.replaceChildren(...progress.map(renderBudget));
     list.hidden =
-      progress.length === 0 || !budgetsAvailable || !transactionsAvailable;
+      progress.length === 0 || !budgetsAvailable || !reportingAvailable();
     emptyState.hidden =
-      progress.length > 0 || !budgetsAvailable || !transactionsAvailable;
+      progress.length > 0 || !budgetsAvailable || !reportingAvailable();
     renderUnbudgeted(month);
   }
 
@@ -1045,7 +1160,11 @@ export function initializeBudgetPage(
   window.addEventListener("storage", (event) => {
     if (
       event.key === budgetStorageKey ||
-      event.key === "organiza.transactions.v1"
+      event.key === "organiza.transactions.v1" ||
+      event.key === creditLedgerStorageKey ||
+      event.key === reportingBasisStorageKey ||
+      event.key?.endsWith(`:${creditLedgerStorageKey}`) ||
+      event.key?.endsWith(`:${reportingBasisStorageKey}`)
     ) {
       refreshData();
     }

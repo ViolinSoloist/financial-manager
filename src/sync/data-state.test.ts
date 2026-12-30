@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { moneyFromCents } from "../domain/money";
-import type { FinancialEntry } from "../domain/model";
+import { createInstallmentSnapshots, createInvoicePayment } from "../domain/credit-cards";
+import type { CreditCard, CreditPurchase, FinancialEntry } from "../domain/model";
 import { budgetStorageKey, saveBudgets } from "../storage/budget-repository";
 import { loadCustomCategories, saveCustomCategories } from "../storage/category-repository";
+import {
+  loadCreditLedger,
+  saveCreditLedger,
+} from "../storage/credit-ledger-repository";
+import {
+  loadReportingBasis,
+  saveReportingBasis,
+} from "../storage/reporting-basis-repository";
 import type { KeyValueStorage } from "../storage/transaction-repository";
 import {
   loadTransactionState,
@@ -10,7 +19,9 @@ import {
   transactionStorageKey,
 } from "../storage/transaction-repository";
 import {
+  applySyncConflictChoice,
   mergeSyncRecords,
+  recordCountByKind,
   readSyncRecords,
   syncRecordKey,
   writeSyncRecords,
@@ -42,6 +53,23 @@ const entry: FinancialEntry = {
   categoryId: "food",
   date: "2026-12-23",
   status: "settled",
+};
+
+const card: CreditCard = {
+  id: "card-1",
+  name: "Cartão",
+  closingDay: 20,
+  dueDay: 10,
+};
+
+const purchase: CreditPurchase = {
+  id: "purchase-1",
+  cardId: card.id,
+  description: "Mercado",
+  totalAmountCents: moneyFromCents(5_001),
+  categoryId: "food",
+  purchaseDate: "2026-12-10",
+  installmentCount: 2,
 };
 
 function transactionRecord(value: FinancialEntry): SyncRecord {
@@ -86,6 +114,196 @@ describe("financial sync data state", () => {
     expect(loadCustomCategories(destination)).toEqual([
       { id: "custom-pets", direction: "expense", label: "Pets" },
     ]);
+    expect(destination.getItem("organiza.reporting-basis.v1")).toBeNull();
+  });
+
+  it("syncs each credit fact and the global reporting basis as independent records", () => {
+    const source = new MemoryStorage();
+    const installments = createInstallmentSnapshots(card, purchase);
+    const payment = createInvoicePayment(
+      card.id,
+      "2026-12",
+      "2027-01-05",
+      installments,
+    );
+    saveCreditLedger(
+      { cards: [card], purchases: [purchase], installments, payments: [payment] },
+      source,
+    );
+    saveReportingBasis("accrual", source);
+
+    const records = readSyncRecords(source);
+    const destination = new MemoryStorage();
+    writeSyncRecords(records, destination);
+    const counts = recordCountByKind(records);
+
+    expect(counts).toMatchObject({
+      "credit-card": 1,
+      "credit-purchase": 1,
+      "credit-installment": 2,
+      "invoice-payment": 1,
+      "reporting-preference": 1,
+    });
+    expect(loadCreditLedger(destination)).toEqual({
+      cards: [card],
+      purchases: [purchase],
+      installments,
+      payments: [payment],
+    });
+    expect(loadReportingBasis(destination)).toBe("accrual");
+    expect(readSyncRecords(destination)).toEqual(records);
+  });
+
+  it("groups cross-record invoice conflicts and resolves the credit ledger atomically", () => {
+    const secondCard: CreditCard = {
+      id: "card-2",
+      name: "Outro cartão",
+      closingDay: 20,
+      dueDay: 10,
+    };
+    const secondPurchase: CreditPurchase = {
+      ...purchase,
+      id: "purchase-2",
+      cardId: secondCard.id,
+    };
+    const installments = createInstallmentSnapshots(card, purchase);
+    const secondInstallments = createInstallmentSnapshots(
+      secondCard,
+      secondPurchase,
+    );
+    const payment = createInvoicePayment(
+      card.id,
+      "2026-12",
+      "2027-01-05",
+      installments,
+    );
+    const baselineStorage = new MemoryStorage();
+    saveCreditLedger(
+      {
+        cards: [card, secondCard],
+        purchases: [purchase],
+        installments,
+        payments: [],
+      },
+      baselineStorage,
+    );
+    const localStorage = new MemoryStorage();
+    saveCreditLedger(
+      {
+        cards: [card, secondCard],
+        purchases: [secondPurchase],
+        installments: secondInstallments,
+        payments: [],
+      },
+      localStorage,
+    );
+    const remoteStorage = new MemoryStorage();
+    saveCreditLedger(
+      {
+        cards: [card, secondCard],
+        purchases: [purchase],
+        installments,
+        payments: [payment],
+      },
+      remoteStorage,
+    );
+
+    const baseline = readSyncRecords(baselineStorage);
+    const local = readSyncRecords(localStorage);
+    const remote = readSyncRecords(remoteStorage);
+    const merged = mergeSyncRecords(baseline, local, remote);
+
+    expect(merged.conflicts).toHaveLength(4);
+    expect(
+      merged.conflicts.every(
+        (conflict) =>
+          conflict.group === `credit-ledger:${encodeURIComponent(card.id)}`,
+      ),
+    ).toBe(true);
+    expect(merged.local.has(syncRecordKey("credit-purchase", secondPurchase.id)))
+      .toBe(true);
+    expect(merged.remote.has(syncRecordKey("credit-purchase", secondPurchase.id)))
+      .toBe(true);
+    expect(
+      applySyncConflictChoice(
+        merged.local,
+        merged.conflicts,
+        merged.conflicts[0]!.key,
+        "remote",
+      ),
+    ).toEqual(merged.remote);
+    expect(
+      applySyncConflictChoice(
+        merged.remote,
+        merged.conflicts,
+        merged.conflicts[0]!.key,
+        "local",
+      ),
+    ).toEqual(merged.local);
+  });
+
+  it("groups conflicting purchase and installment edits for one card", () => {
+    const baselineInstallments = createInstallmentSnapshots(card, purchase);
+    const localPurchase = {
+      ...purchase,
+      totalAmountCents: moneyFromCents(5_101),
+    };
+    const remotePurchase = {
+      ...purchase,
+      totalAmountCents: moneyFromCents(5_201),
+    };
+    const baselineStorage = new MemoryStorage();
+    saveCreditLedger(
+      {
+        cards: [card],
+        purchases: [purchase],
+        installments: baselineInstallments,
+        payments: [],
+      },
+      baselineStorage,
+    );
+    const localStorage = new MemoryStorage();
+    saveCreditLedger(
+      {
+        cards: [card],
+        purchases: [localPurchase],
+        installments: createInstallmentSnapshots(card, localPurchase),
+        payments: [],
+      },
+      localStorage,
+    );
+    const remoteStorage = new MemoryStorage();
+    saveCreditLedger(
+      {
+        cards: [card],
+        purchases: [remotePurchase],
+        installments: createInstallmentSnapshots(card, remotePurchase),
+        payments: [],
+      },
+      remoteStorage,
+    );
+
+    const merged = mergeSyncRecords(
+      readSyncRecords(baselineStorage),
+      readSyncRecords(localStorage),
+      readSyncRecords(remoteStorage),
+    );
+
+    expect(merged.conflicts).toHaveLength(3);
+    expect(
+      merged.conflicts.every(
+        (conflict) =>
+          conflict.group === `credit-ledger:${encodeURIComponent(card.id)}`,
+      ),
+    ).toBe(true);
+    expect(
+      applySyncConflictChoice(
+        merged.local,
+        merged.conflicts,
+        merged.conflicts[0]!.key,
+        "remote",
+      ),
+    ).toEqual(merged.remote);
   });
 
   it("does not modify local records when a remote payload is invalid", () => {

@@ -2,9 +2,11 @@ import type { MoneyCents } from "./money";
 
 export type LocalDate = string;
 export type LocalTime = string;
+export type StatementMonth = string;
 export type TransactionDirection = "income" | "expense";
 export type TransactionClassification = "fixed" | "dynamic";
 export type TransactionStatus = "pending" | "settled";
+export type ReportingBasis = "accrual" | "cash";
 
 export interface FinancialEntry {
   readonly id: string;
@@ -86,6 +88,43 @@ export interface FinancialSnapshot {
   readonly reserveCents: MoneyCents;
   readonly investmentPrincipalCents: MoneyCents;
   readonly investmentEarningsCents: MoneyCents;
+}
+
+export interface CreditCard {
+  readonly id: string;
+  readonly name: string;
+  readonly closingDay: number;
+  readonly dueDay: number;
+  readonly limitCents?: MoneyCents;
+  readonly archivedAt?: string;
+}
+
+export interface CreditPurchase {
+  readonly id: string;
+  readonly cardId: string;
+  readonly description: string;
+  readonly totalAmountCents: MoneyCents;
+  readonly categoryId: string;
+  readonly purchaseDate: LocalDate;
+  readonly installmentCount: number;
+}
+
+export interface InstallmentSnapshot {
+  readonly id: string;
+  readonly purchaseId: string;
+  readonly cardId: string;
+  readonly sequence: number;
+  readonly amountCents: MoneyCents;
+  readonly statementMonth: StatementMonth;
+  readonly categoryId: string;
+}
+
+export interface InvoicePayment {
+  readonly id: string;
+  readonly cardId: string;
+  readonly statementMonth: StatementMonth;
+  readonly paidDate: LocalDate;
+  readonly amountCents: MoneyCents;
 }
 
 interface FinancialAssetBase {

@@ -6,11 +6,20 @@ import {
   moneyFromCents,
   parseBrlMoney,
 } from "./domain/money";
+import { selectCreditCardTransactionProjections } from "./domain/credit-cards";
+import type {
+  CreditCardTransactionProjection,
+  MonthlyReportingEntry,
+} from "./domain/credit-cards";
 import {
   financialDataChangedEvent,
   notifyFinancialDataChanged,
 } from "./financial-data-events";
-import type { FinancialEntry, TransactionDirection } from "./domain/model";
+import type {
+  FinancialEntry,
+  ReportingBasis,
+  TransactionDirection,
+} from "./domain/model";
 import {
   filterTransactions,
   listTransactionMonths,
@@ -18,6 +27,18 @@ import {
   transactionMonthKey,
 } from "./domain/transactions";
 import type { TransactionMonthSummary } from "./domain/transactions";
+import {
+  creditLedgerStorageKey,
+  CreditLedgerStorageError,
+  loadCreditLedger,
+} from "./storage/credit-ledger-repository";
+import type { CreditLedgerData } from "./storage/credit-ledger-repository";
+import {
+  defaultReportingBasis,
+  loadReportingBasis,
+  reportingBasisStorageKey,
+  ReportingBasisStorageError,
+} from "./storage/reporting-basis-repository";
 import {
   loadTransactionState,
   saveTransactions,
@@ -161,7 +182,9 @@ function formatSignedMoney(cents: number): string {
   return `${sign} ${formatMoney(moneyFromCents(Math.abs(cents)))}`;
 }
 
-function sumEntriesCents(entries: readonly FinancialEntry[]): number {
+function sumEntriesCents(
+  entries: readonly Pick<FinancialEntry, "amountCents">[],
+): number {
   return entries.reduce(
     (total, entry) => addMoney(total, entry.amountCents),
     moneyFromCents(0),
@@ -237,6 +260,9 @@ export function initializeTransactionPage(
   const formError = requiredElement<HTMLElement>("#transaction-form-error");
   const storageError = requiredElement<HTMLElement>(
     "#transaction-storage-error",
+  );
+  const reportingError = requiredElement<HTMLElement>(
+    "#transaction-reporting-error",
   );
   const feedback = requiredElement<HTMLElement>("#transaction-feedback");
   const resultCount = requiredElement<HTMLElement>(
@@ -324,6 +350,11 @@ export function initializeTransactionPage(
   );
   resultCount.before(monthToolbar);
   monthToolbar.append(monthControls, resultCount);
+
+  const reportingNote = document.createElement("p");
+  reportingNote.className = "transaction-reporting-note";
+  reportingNote.setAttribute("role", "status");
+  monthToolbar.after(reportingNote);
 
   const listStage = document.createElement("div");
   listStage.className = "ledger-list-stage";
@@ -516,6 +547,14 @@ export function initializeTransactionPage(
 
   let entries: FinancialEntry[] = [];
   let suppressedAutomaticOccurrenceIds: string[] = [];
+  let creditLedger: CreditLedgerData = {
+    cards: [],
+    purchases: [],
+    installments: [],
+    payments: [],
+  };
+  let reportingBasis: ReportingBasis = defaultReportingBasis;
+  let reportingDataReady = true;
   let storageReady = true;
   let editingId: string | null = null;
   let direction: TransactionDirection = "expense";
@@ -533,6 +572,47 @@ export function initializeTransactionPage(
 
   function getSettledEntries(): FinancialEntry[] {
     return entries.filter((entry) => entry.status === "settled");
+  }
+
+  function refreshReportingInputs(): void {
+    const errors: string[] = [];
+    try {
+      creditLedger = loadCreditLedger(storage);
+    } catch (error) {
+      creditLedger = { cards: [], purchases: [], installments: [], payments: [] };
+      if (
+        error instanceof CreditLedgerStorageError ||
+        error instanceof DOMException
+      ) {
+        errors.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar os dados dos cartões salvos.",
+        );
+      } else {
+        throw error;
+      }
+    }
+    try {
+      reportingBasis = loadReportingBasis(storage);
+    } catch (error) {
+      reportingBasis = defaultReportingBasis;
+      if (
+        error instanceof ReportingBasisStorageError ||
+        error instanceof DOMException
+      ) {
+        errors.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar a base dos relatórios.",
+        );
+      } else {
+        throw error;
+      }
+    }
+    reportingDataReady = errors.length === 0;
+    reportingError.textContent = errors.join(" ");
+    reportingError.hidden = reportingDataReady;
   }
 
   function syncDateTimeLimits(): void {
@@ -767,7 +847,10 @@ export function initializeTransactionPage(
 
   function syncSummaryPanel(
     periodLabel: string | null,
-    periodEntries: readonly FinancialEntry[],
+    periodEntries: readonly Pick<
+      FinancialEntry,
+      "direction" | "amountCents"
+    >[],
     dayOptions: ReadonlyArray<{ date: string; count: number }>,
     today: string,
     showEmptyPeriod: boolean,
@@ -782,6 +865,9 @@ export function initializeTransactionPage(
 
     summaryPanel.hidden = false;
     ledgerWorkspace.classList.remove("is-empty");
+    summaryEyebrow.textContent = showEmptyPeriod
+      ? "Resumo do período"
+      : "Resumo do mês";
     summaryMonthTitle.textContent = periodLabel;
 
     const incomeCents = sumEntriesCents(
@@ -1079,9 +1165,22 @@ export function initializeTransactionPage(
     return separator;
   }
 
-  function renderEntry(entry: FinancialEntry): HTMLElement {
+  function createCreditCardLink(): HTMLAnchorElement {
+    const link = document.createElement("a");
+    link.className = "entry-action card-projection-link";
+    link.href = "#credit-cards";
+    link.dataset.route = "credit-cards";
+    link.textContent = "Ver cartões";
+    link.setAttribute("aria-label", "Abrir cartões de crédito");
+    return link;
+  }
+
+  function renderEntry(
+    entry: FinancialEntry,
+    projection?: CreditCardTransactionProjection<FinancialEntry>,
+  ): HTMLElement {
     const row = document.createElement("article");
-    row.className = `ledger-entry ${entry.direction}`;
+    row.className = `ledger-entry ${entry.direction}${projection ? " is-credit-projection" : ""}`;
     row.dataset.day = entry.date;
     row.setAttribute("role", "listitem");
 
@@ -1095,15 +1194,22 @@ export function initializeTransactionPage(
     const heading = document.createElement("h2");
     heading.textContent = entry.description;
     const details = document.createElement("p");
-    const detailParts = [
+    const category =
       entry.direction === "income"
         ? entry.classification === "fixed"
           ? "Ganho fixo"
           : "Ganho"
-        : categoryName(entry.categoryId) ?? "Gasto",
-      formatEntryDate(entry.date, entry.time),
-    ];
+        : categoryName(entry.categoryId) ?? "Gasto";
+    const detailParts = projection
+      ? [
+          `Cartão · parcela ${projection.installmentSequence}/${projection.installmentCount}`,
+          category,
+          formatEntryDate(entry.date, entry.time),
+          `Fatura ${formatMonthShortLabel(projection.statementMonth)}`,
+        ]
+      : [category, formatEntryDate(entry.date, entry.time)];
     details.textContent = detailParts.join(" · ");
+    details.title = details.textContent;
     summary.append(heading, details);
 
     const amount = document.createElement("strong");
@@ -1116,7 +1222,9 @@ export function initializeTransactionPage(
 
     const actions = document.createElement("div");
     actions.className = "ledger-entry-actions";
-    if (entry.classification === "dynamic") {
+    if (projection) {
+      actions.append(createCreditCardLink());
+    } else if (entry.classification === "dynamic") {
       const editButton = makeButton(
         "Editar",
         "entry-action",
@@ -1128,25 +1236,68 @@ export function initializeTransactionPage(
       actions.append(editButton);
     }
 
-    const removeButton = makeButton(
-      "Remover",
-      "entry-action remove-action",
-      `Remover ${entry.description}`,
-    );
-    removeButton.addEventListener("click", () => {
-      if (!window.confirm(`Remover o lançamento “${entry.description}”?`)) {
-        return;
-      }
-      const nextSuppressions = entry.autoGenerated
-        ? [...new Set([...suppressedAutomaticOccurrenceIds, entry.id])]
-        : suppressedAutomaticOccurrenceIds;
-      commit(
-        entries.filter((current) => current.id !== entry.id),
-        "Lançamento removido.",
-        nextSuppressions,
+    if (!projection) {
+      const removeButton = makeButton(
+        "Remover",
+        "entry-action remove-action",
+        `Remover ${entry.description}`,
       );
-    });
-    actions.append(removeButton);
+      removeButton.addEventListener("click", () => {
+        if (!window.confirm(`Remover o lançamento “${entry.description}”?`)) {
+          return;
+        }
+        const nextSuppressions = entry.autoGenerated
+          ? [...new Set([...suppressedAutomaticOccurrenceIds, entry.id])]
+          : suppressedAutomaticOccurrenceIds;
+        commit(
+          entries.filter((current) => current.id !== entry.id),
+          "Lançamento removido.",
+          nextSuppressions,
+        );
+      });
+      actions.append(removeButton);
+    }
+    row.append(content, actions);
+    return row;
+  }
+
+  function renderMonthlyCreditEntry(
+    projection: CreditCardTransactionProjection<MonthlyReportingEntry>,
+  ): HTMLElement {
+    const { entry } = projection;
+    const row = document.createElement("article");
+    row.className = "ledger-entry expense is-credit-projection is-month-only";
+    row.setAttribute("role", "listitem");
+
+    const movementMark = document.createElement("span");
+    movementMark.className = "ledger-entry-mark";
+    movementMark.setAttribute("aria-hidden", "true");
+    movementMark.textContent = "−";
+
+    const summary = document.createElement("div");
+    summary.className = "ledger-entry-summary";
+    const heading = document.createElement("h2");
+    heading.textContent = entry.description;
+    const details = document.createElement("p");
+    details.textContent = [
+      `Cartão · Competência · parcela ${projection.installmentSequence}/${projection.installmentCount}`,
+      categoryName(entry.categoryId) ?? "Outras saídas",
+      `Fatura ${formatMonthLongLabel(entry.month)}`,
+    ].join(" · ");
+    details.title = details.textContent;
+    summary.append(heading, details);
+
+    const amount = document.createElement("strong");
+    amount.className = "ledger-entry-amount expense";
+    amount.textContent = `− ${formatMoney(entry.amountCents)}`;
+
+    const content = document.createElement("div");
+    content.className = "ledger-entry-content";
+    content.append(movementMark, summary, amount);
+
+    const actions = document.createElement("div");
+    actions.className = "ledger-entry-actions";
+    actions.append(createCreditCardLink());
     row.append(content, actions);
     return row;
   }
@@ -1201,7 +1352,33 @@ export function initializeTransactionPage(
 
     const today = localToday();
     const settledEntries = getSettledEntries();
-    const monthSummaries = listTransactionMonths(settledEntries);
+    const dailyProjections = reportingDataReady
+      ? selectCreditCardTransactionProjections(
+          creditLedger,
+          reportingBasis,
+          "daily",
+        )
+      : [];
+    const monthlyProjections = reportingDataReady
+      ? selectCreditCardTransactionProjections(
+          creditLedger,
+          reportingBasis,
+          "monthly",
+        )
+      : [];
+    const monthCounts = new Map(
+      listTransactionMonths(settledEntries).map(({ month, count }) => [
+        month,
+        count,
+      ]),
+    );
+    for (const projection of monthlyProjections) {
+      const month = projection.entry.month;
+      monthCounts.set(month, (monthCounts.get(month) ?? 0) + 1);
+    }
+    const monthSummaries = [...monthCounts]
+      .map(([month, count]) => ({ month, count }))
+      .sort((left, right) => left.month.localeCompare(right.month));
     const availableMonths = monthSummaries.map((item) => item.month);
     const todayMonth = today.slice(0, 7);
     const previousMonth = selectedMonth;
@@ -1232,7 +1409,7 @@ export function initializeTransactionPage(
 
     selectedMonth = nextMonth;
 
-    const monthEntries = filterTransactions(settledEntries, {
+    const monthOrdinaryEntries = filterTransactions(settledEntries, {
       direction: "all",
       classification: "all",
       status: "settled",
@@ -1240,19 +1417,39 @@ export function initializeTransactionPage(
       search: "",
       month: nextMonth ?? undefined,
     });
-    const periodEntries = lastSevenDaysOnly
+    const dateFrom = localDateDaysAgo(today, 6);
+    const ordinaryPeriodEntries = lastSevenDaysOnly
       ? filterTransactions(settledEntries, {
           direction: "all",
           classification: "all",
           status: "settled",
           categoryId: "all",
           search: "",
-          dateFrom: localDateDaysAgo(today, 6),
+          dateFrom,
           dateTo: today,
         })
-      : monthEntries;
+      : monthOrdinaryEntries;
+    const creditDailyEntries = dailyProjections
+      .filter(({ entry }) =>
+        lastSevenDaysOnly
+          ? entry.date >= dateFrom && entry.date <= today
+          : nextMonth !== null && transactionMonthKey(entry.date) === nextMonth,
+      )
+      .map(({ entry }) => entry);
+    const creditMonthlyEntries =
+      !lastSevenDaysOnly && reportingBasis === "accrual"
+        ? monthlyProjections.filter(
+            ({ entry }) => entry.month === nextMonth,
+          )
+        : [];
+    const periodEntries = [
+      ...ordinaryPeriodEntries,
+      ...creditDailyEntries,
+      ...creditMonthlyEntries.map(({ entry }) => entry),
+    ];
+    const datedEntries = [...ordinaryPeriodEntries, ...creditDailyEntries];
 
-    const filteredEntries = filterTransactions(periodEntries, {
+    const filteredEntries = filterTransactions(datedEntries, {
       direction:
         activeFilter === "income" || activeFilter === "expense"
           ? activeFilter
@@ -1264,9 +1461,23 @@ export function initializeTransactionPage(
       ...(lastSevenDaysOnly ? {} : { month: nextMonth ?? undefined }),
       sortOrder: oldestFirst ? "oldest-first" : "newest-first",
     });
+    const filteredMonthlyEntries = creditMonthlyEntries
+      .filter(
+        ({ entry }) =>
+          activeFilter === "all" || entry.direction === activeFilter,
+      )
+      .sort((left, right) =>
+        left.entry.description.localeCompare(right.entry.description, "pt-BR"),
+      );
+    if (oldestFirst) {
+      filteredMonthlyEntries.reverse();
+    }
 
     const groupedChildren: HTMLElement[] = [];
     const dayOptions: Array<{ date: string; count: number }> = [];
+    const dailyProjectionById = new Map(
+      dailyProjections.map((projection) => [projection.entry.id, projection]),
+    );
     let index = 0;
     while (index < filteredEntries.length) {
       const first = filteredEntries[index]!;
@@ -1284,9 +1495,35 @@ export function initializeTransactionPage(
         renderDaySeparator(dayKey, dayEntries.length, today),
       );
       for (const entry of dayEntries) {
-        groupedChildren.push(renderEntry(entry));
+        groupedChildren.push(
+          renderEntry(entry, dailyProjectionById.get(entry.id)),
+        );
       }
     }
+
+    if (filteredMonthlyEntries.length > 0) {
+      const separator = document.createElement("div");
+      separator.className = "ledger-credit-month-heading";
+      separator.setAttribute("role", "presentation");
+      const label = document.createElement("span");
+      label.textContent = "Parcelas no mês da fatura";
+      const count = document.createElement("span");
+      count.className = "ledger-day-count";
+      count.textContent = formatEntryCount(filteredMonthlyEntries.length);
+      separator.append(label, count);
+      groupedChildren.push(separator);
+      for (const projection of filteredMonthlyEntries) {
+        groupedChildren.push(renderMonthlyCreditEntry(projection));
+      }
+    }
+
+    reportingNote.hidden = !reportingDataReady;
+    reportingNote.textContent =
+      reportingBasis === "accrual"
+        ? lastSevenDaysOnly
+          ? "Competência: parcelas sem data diária não aparecem em “Últimos 7 dias”."
+          : "Competência: parcelas aparecem no mês da fatura, sem data diária."
+        : "Caixa: parcelas aparecem na data em que a fatura foi paga.";
 
     syncMonthControls(monthSummaries, nextMonth, shouldSlide);
     monthControls.hidden = lastSevenDaysOnly || monthControls.hidden;
@@ -1302,23 +1539,30 @@ export function initializeTransactionPage(
       lastSevenDaysOnly,
     );
     transactionList.replaceChildren(...groupedChildren);
-    transactionList.hidden = filteredEntries.length === 0;
+    transactionList.hidden = groupedChildren.length === 0;
+    const hasEntriesInPeriod =
+      periodEntries.length > 0 ||
+      (lastSevenDaysOnly && monthlyProjections.length > 0);
     syncEmptyState(
-      lastSevenDaysOnly ? settledEntries.length > 0 : monthEntries.length > 0,
+      lastSevenDaysOnly
+        ? settledEntries.length > 0 || monthlyProjections.length > 0
+        : hasEntriesInPeriod,
     );
-    emptyState.hidden = filteredEntries.length > 0;
+    emptyState.hidden = groupedChildren.length > 0;
 
+    const visibleCount =
+      filteredEntries.length + filteredMonthlyEntries.length;
     resultCount.textContent =
       activeFilter === "all" || periodEntries.length === 0
-        ? formatEntryCount(filteredEntries.length)
-        : `${filteredEntries.length} de ${formatEntryCount(periodEntries.length)}`;
+        ? formatEntryCount(visibleCount)
+        : `${visibleCount} de ${formatEntryCount(periodEntries.length)}`;
 
     if (shouldSlide && previousMonth && nextMonth) {
       animateListTransition(
         previousHeight,
         nextMonth > previousMonth ? "forward" : "backward",
       );
-    } else if (shouldFilterAnimate && filteredEntries.length > 0) {
+    } else if (shouldFilterAnimate && groupedChildren.length > 0) {
       animateListTransition(previousHeight, "filter");
     }
   }
@@ -1431,7 +1675,8 @@ export function initializeTransactionPage(
   }
 
   function syncAutomaticEntries(): void {
-    if (!storageReady || !fixedTemplateCatalog.isAvailable()) {
+    refreshReportingInputs();
+    if (!storageReady) {
       return;
     }
 
@@ -1444,6 +1689,9 @@ export function initializeTransactionPage(
       renderTransactions();
     } catch (error) {
       setStorageError(error, true);
+      return;
+    }
+    if (!fixedTemplateCatalog.isAvailable()) {
       return;
     }
 
@@ -1641,9 +1889,21 @@ export function initializeTransactionPage(
 
   updateDirectionFields();
   syncDateTimeLimits();
+  refreshReportingInputs();
   renderTransactions();
   fixedTemplateCatalog.subscribe(syncAutomaticEntries);
   window.addEventListener(financialDataChangedEvent, syncAutomaticEntries);
+  window.addEventListener("storage", (event) => {
+    const key = event.key;
+    if (
+      key === creditLedgerStorageKey ||
+      key === reportingBasisStorageKey ||
+      key?.endsWith(`:${creditLedgerStorageKey}`) ||
+      key?.endsWith(`:${reportingBasisStorageKey}`)
+    ) {
+      syncAutomaticEntries();
+    }
+  });
   window.addEventListener("focus", syncAutomaticEntries);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {

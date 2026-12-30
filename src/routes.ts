@@ -4,6 +4,7 @@ export const appRoutes = [
   "analytics",
   "budgets",
   "bills",
+  "credit-cards",
   "assets",
   "settings",
   "more",
@@ -15,6 +16,7 @@ export type ResolvedRoute = AppRoute | "not-found";
 const secondaryRoutes: readonly AppRoute[] = [
   "budgets",
   "bills",
+  "credit-cards",
   "assets",
   "settings",
 ];

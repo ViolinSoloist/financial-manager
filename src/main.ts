@@ -1,6 +1,7 @@
 import { initializeAnalyticsPage } from "./analytics-page";
 import { initializeBudgetPage } from "./budget-page";
 import { initializeDashboardPage } from "./dashboard-page";
+import { initializeCreditCardsPage } from "./credit-cards-page";
 import { initializeDemoDataPage } from "./demo-data-page";
 import { firebaseConfigFromEnvironment } from "./firebase-config";
 import { notifyFinancialDataChanged } from "./financial-data-events";
@@ -272,6 +273,7 @@ function renderRoute(): void {
 
 function initializeApplication(storage: RemovableKeyValueStorage): void {
   initializeSettingsPage(storage);
+  initializeCreditCardsPage(storage);
   const fixedTemplateCatalog = initializeFixedTemplatesPage(storage);
   initializeTransactionPage(fixedTemplateCatalog, storage);
   initializeDashboardPage(fixedTemplateCatalog, storage);

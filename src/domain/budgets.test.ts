@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { budgetProgress, isLocalMonth, unbudgetedExpenseTotals } from "./budgets";
+import {
+  createInstallmentSnapshots,
+  createInvoicePayment,
+  monthlyReportingEntriesAsFinancialEntries,
+  selectReportingEntries,
+} from "./credit-cards";
 import { moneyFromCents } from "./money";
-import type { FinancialEntry } from "./model";
+import type { CreditCard, CreditPurchase, FinancialEntry } from "./model";
 import {
   budgetStorageKey,
   BudgetStorageError,
@@ -125,6 +131,57 @@ describe("monthly budgets", () => {
       "2026-12",
     );
     expect(totals).toEqual(new Map([["transport", moneyFromCents(250)]]));
+  });
+
+  it("uses statement month for accrual budgets and paid month for cash budgets", () => {
+    const card: CreditCard = {
+      id: "card-budget",
+      name: "Cartão",
+      closingDay: 20,
+      dueDay: 10,
+    };
+    const purchase: CreditPurchase = {
+      id: "purchase-budget",
+      cardId: card.id,
+      description: "Compra parcelada",
+      totalAmountCents: moneyFromCents(1_200),
+      categoryId: "food",
+      purchaseDate: "2026-06-10",
+      installmentCount: 1,
+    };
+    const installments = createInstallmentSnapshots(card, purchase);
+    const payment = createInvoicePayment(
+      card.id,
+      "2026-06",
+      "2026-07-05",
+      installments,
+    );
+    const ledger = {
+      purchases: [purchase],
+      installments,
+      payments: [payment],
+    };
+    const budget = (month: string) => [
+      {
+        id: `food-${month}`,
+        month,
+        categoryId: "food",
+        limitCents: moneyFromCents(2_000),
+      },
+    ];
+    const accrualEntries = monthlyReportingEntriesAsFinancialEntries(
+      selectReportingEntries([], ledger, "accrual", "monthly"),
+    );
+    const cashEntries = monthlyReportingEntriesAsFinancialEntries(
+      selectReportingEntries([], ledger, "cash", "monthly"),
+    );
+
+    expect(budgetProgress(budget("2026-06"), accrualEntries, "2026-06")[0])
+      .toMatchObject({ spentCents: moneyFromCents(1_200) });
+    expect(budgetProgress(budget("2026-06"), cashEntries, "2026-06")[0])
+      .toMatchObject({ spentCents: moneyFromCents(0) });
+    expect(budgetProgress(budget("2026-07"), cashEntries, "2026-07")[0])
+      .toMatchObject({ spentCents: moneyFromCents(1_200) });
   });
 });
 

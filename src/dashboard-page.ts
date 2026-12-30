@@ -1,12 +1,16 @@
 import { categoryName } from "./domain/categories";
 import { calculatePeriodTotals } from "./domain/calculations";
+import {
+  monthlyReportingEntriesAsFinancialEntries,
+  selectReportingEntries,
+} from "./domain/credit-cards";
 import { summarizeInvestments } from "./domain/investments";
 import {
   dailyFinancialFlow,
   expensesByCategory,
 } from "./domain/analytics";
 import { addMoney, formatMoney, moneyFromCents } from "./domain/money";
-import type { FinancialEntry, LocalDate } from "./domain/model";
+import type { FinancialEntry, LocalDate, ReportingBasis } from "./domain/model";
 import { filterTransactions } from "./domain/transactions";
 import {
   dashboardPeriodLabels,
@@ -19,9 +23,20 @@ import { financialDataChangedEvent } from "./financial-data-events";
 import type { FixedTemplateCatalog } from "./fixed-templates-page";
 import { renderPointLineChart } from "./point-line-chart";
 import {
+  CreditLedgerStorageError,
+  creditLedgerStorageKey,
+  loadCreditLedger,
+} from "./storage/credit-ledger-repository";
+import type { CreditLedgerData } from "./storage/credit-ledger-repository";
+import {
   TransactionStorageError,
   loadTransactions,
 } from "./storage/transaction-repository";
+import {
+  loadReportingBasis,
+  ReportingBasisStorageError,
+  reportingBasisStorageKey,
+} from "./storage/reporting-basis-repository";
 import {
   InvestmentStorageError,
   investmentStorageKey,
@@ -81,6 +96,10 @@ export function initializeDashboardPage(
   );
   const dataError = requiredElement<HTMLElement>("#dashboard-data-error");
   const flowRange = requiredElement<HTMLElement>("#dashboard-flow-range");
+  const flowExpenseLabel = requiredElement<HTMLElement>(
+    "#dashboard-flow-expense-label",
+  );
+  const flowCaption = requiredElement<HTMLElement>("#dashboard-flow-caption");
   const flowCard = requiredElement<HTMLElement>(".flow-card");
   const spendingCard = requiredElement<HTMLElement>(".spending-card");
   const flowChart = requiredElement<SVGSVGElement>("#dashboard-flow-chart");
@@ -88,11 +107,17 @@ export function initializeDashboardPage(
   const spendingRange = requiredElement<HTMLElement>(
     "#dashboard-spending-range",
   );
+  const spendingBasisLabel = requiredElement<HTMLElement>(
+    "#dashboard-spending-basis",
+  );
   const spendingContent = requiredElement<HTMLElement>(".spending-content");
   const donutWrap = requiredElement<HTMLElement>("#dashboard-donut-wrap");
   const donut = requiredElement<HTMLElement>("#dashboard-donut");
   const donutTotal = requiredElement<HTMLElement>(
     "#dashboard-donut-total",
+  );
+  const donutTotalLabel = requiredElement<HTMLElement>(
+    "#dashboard-donut-total-label",
   );
   const donutEmpty = requiredElement<HTMLElement>("#dashboard-donut-empty");
   const categoryList = requiredElement<HTMLUListElement>(
@@ -127,11 +152,46 @@ export function initializeDashboardPage(
   );
 
   let entries: FinancialEntry[] = [];
+  let creditLedger: CreditLedgerData = {
+    cards: [],
+    purchases: [],
+    installments: [],
+    payments: [],
+  };
+  let reportingBasis: ReportingBasis = "cash";
   let investmentCount = 0;
   let investmentReturnCents = moneyFromCents(0);
   let investmentsAvailable = true;
   let entriesAvailable = true;
+  let creditLedgerAvailable = true;
+  let reportingBasisAvailable = true;
   let selectedPeriod: DashboardPeriod = "week";
+
+  function reportingAvailable(): boolean {
+    return entriesAvailable && creditLedgerAvailable && reportingBasisAvailable;
+  }
+
+  function reportingEntries(granularity: "daily" | "monthly"): FinancialEntry[] {
+    if (!reportingAvailable()) {
+      return [];
+    }
+    if (granularity === "daily") {
+      return selectReportingEntries(
+        entries,
+        creditLedger,
+        reportingBasis,
+        "daily",
+      );
+    }
+    return monthlyReportingEntriesAsFinancialEntries(
+      selectReportingEntries(
+        entries,
+        creditLedger,
+        reportingBasis,
+        "monthly",
+      ),
+    );
+  }
 
   function refreshData(): void {
     const messages: string[] = [];
@@ -146,6 +206,42 @@ export function initializeDashboardPage(
       } else if (error instanceof DOMException) {
         messages.push(
           "O navegador não permitiu acessar os lançamentos salvos.",
+        );
+      } else {
+        throw error;
+      }
+    }
+    try {
+      creditLedger = loadCreditLedger(storage);
+      creditLedgerAvailable = true;
+    } catch (error) {
+      creditLedgerAvailable = false;
+      if (
+        error instanceof CreditLedgerStorageError ||
+        error instanceof DOMException
+      ) {
+        messages.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar as compras de cartão salvas.",
+        );
+      } else {
+        throw error;
+      }
+    }
+    try {
+      reportingBasis = loadReportingBasis(storage);
+      reportingBasisAvailable = true;
+    } catch (error) {
+      reportingBasisAvailable = false;
+      if (
+        error instanceof ReportingBasisStorageError ||
+        error instanceof DOMException
+      ) {
+        messages.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar a base dos relatórios.",
         );
       } else {
         throw error;
@@ -202,8 +298,16 @@ export function initializeDashboardPage(
 
   function renderDashboardPeriod(): void {
     const today = localToday();
-    const totals = dashboardPeriodTotals(entries, selectedPeriod, today);
+    const available = reportingAvailable();
+    const reportEntries = reportingEntries(
+      selectedPeriod === "day" || selectedPeriod === "week"
+        ? "daily"
+        : "monthly",
+    );
+    const totals = dashboardPeriodTotals(reportEntries, selectedPeriod, today);
     const periodLabel = dashboardPeriodLabels[selectedPeriod];
+    const expenseLabel =
+      reportingBasis === "accrual" ? "Despesas por competência" : "Despesas pagas";
     for (const button of periodButtons) {
       const metric = button.dataset.metric;
       if (metric !== "income" && metric !== "expenses") {
@@ -212,28 +316,46 @@ export function initializeDashboardPage(
       const value = button.querySelector<HTMLElement>("[data-period-value]");
       const range = button.querySelector<HTMLElement>("[data-period-range]");
       const label = button.querySelector<HTMLElement>("[data-period-label]");
-      if (!value || !range || !label) {
+      const heading =
+        button.querySelector<HTMLElement>("[data-period-heading]");
+      if (!value || !range || !label || !heading) {
         throw new Error("Um indicador do dashboard está sem dados de período.");
       }
+      const headingText =
+        metric === "income" ? "Entradas recebidas" : expenseLabel;
+      heading.textContent = headingText;
       const realized =
         metric === "income" ? totals.incomeCents : totals.expenseCents;
-      value.textContent = entriesAvailable ? formatMoney(realized) : "—";
-      range.textContent = entriesAvailable ? totals.rangeLabel : "Dados indisponíveis";
+      value.textContent = available ? formatMoney(realized) : "—";
+      range.textContent = available ? totals.rangeLabel : "Dados indisponíveis";
       label.textContent = periodLabel;
       button.setAttribute(
         "aria-label",
-        `${metric === "income" ? "Entradas realizadas" : "Despesas realizadas"}: ${entriesAvailable ? formatMoney(realized) : "indisponível"}. Período atual: ${periodLabel}. Ative para alternar entre dia, semana, mês e ano.`,
+        `${headingText}: ${available ? formatMoney(realized) : "indisponível"}. Período atual: ${periodLabel}. Ative para alternar entre dia, semana, mês e ano.`,
       );
     }
   }
 
   function renderMonthlyFlow(): void {
     const today = localToday();
-    const flows = dailyFinancialFlow(entries, today, 7);
+    const available = reportingAvailable();
+    const flows = dailyFinancialFlow(reportingEntries("daily"), today, 7);
     const hasMovements = flows.some(
       (flow) => flow.incomeCents > 0 || flow.expenseCents > 0,
     );
-    flowRange.textContent = `Últimos 7 dias até ${formatDate(today)}`;
+    const basisLabel =
+      reportingBasis === "accrual" ? "Competência" : "Caixa";
+    flowRange.textContent = `${basisLabel} · últimos 7 dias até ${formatDate(today)}`;
+    flowExpenseLabel.textContent =
+      reportingBasis === "accrual" ? "Despesas registradas" : "Despesas pagas";
+    flowCaption.textContent =
+      reportingBasis === "accrual"
+        ? "Competência: parcelas sem dia próprio não aparecem no gráfico diário."
+        : "Caixa: faturas pagas são detalhadas por categoria na data do pagamento.";
+    flowChart.setAttribute(
+      "aria-label",
+      `Entradas e despesas dos últimos sete dias na base ${basisLabel}`,
+    );
     renderPointLineChart(
       flowChart,
       flows.map((flow) => {
@@ -260,21 +382,24 @@ export function initializeDashboardPage(
       ],
       (value) => formatMoney(moneyFromCents(value)),
     );
-    flowChart.toggleAttribute("hidden", !hasMovements);
-    flowEmpty.hidden = hasMovements || !entriesAvailable;
-    flowEmpty.textContent =
-      entriesAvailable && !hasMovements
+    flowChart.toggleAttribute("hidden", !hasMovements || !available);
+    flowEmpty.hidden = hasMovements && available;
+    flowEmpty.textContent = !available
+      ? "Dados do relatório indisponíveis."
+      : !hasMovements
         ? "Sem transações na última semana"
         : "";
-    flowCard.classList.toggle("is-empty", !hasMovements);
+    flowCard.classList.toggle("is-empty", !hasMovements || !available);
   }
 
   function renderCategoryDistribution(): void {
     const today = localToday();
+    const available = reportingAvailable();
     const range = dashboardPeriodRange("month", today);
-    const categories = expensesByCategory(entries, range);
+    const reportEntries = reportingEntries("monthly");
+    const categories = expensesByCategory(reportEntries, range);
     const totals = calculatePeriodTotals(
-      entries.filter(
+      reportEntries.filter(
         (entry) =>
           entry.date >= range.startOn &&
           entry.date <= range.endOn &&
@@ -283,7 +408,11 @@ export function initializeDashboardPage(
       ),
     );
     spendingRange.textContent = range.label;
-    donutTotal.textContent = formatMoney(totals.expenseCents);
+    spendingBasisLabel.textContent =
+      reportingBasis === "accrual" ? "Competência" : "Caixa";
+    donutTotalLabel.textContent =
+      reportingBasis === "accrual" ? "Total por competência" : "Total pago";
+    donutTotal.textContent = available ? formatMoney(totals.expenseCents) : "—";
     categoryList.replaceChildren(
       ...categories.slice(0, 6).map((category, index) => {
         const item = document.createElement("li");
@@ -302,14 +431,19 @@ export function initializeDashboardPage(
         return item;
       }),
     );
-    categoryList.hidden = categories.length === 0;
+    categoryList.hidden = categories.length === 0 || !available;
     const hasExpenses = totals.expenseCents > 0;
-    donut.hidden = !hasExpenses;
-    donutEmpty.hidden = hasExpenses || !entriesAvailable;
+    donut.hidden = !hasExpenses || !available;
+    donutEmpty.hidden = hasExpenses && available;
+    donutEmpty.textContent = available
+      ? reportingBasis === "accrual"
+        ? "Sem despesas por competência neste mês."
+        : "Sem despesas pagas neste mês."
+      : "Dados do relatório indisponíveis.";
     donutWrap.classList.toggle("is-empty", !hasExpenses);
     spendingContent.classList.toggle("is-empty", !hasExpenses);
     spendingCard.classList.toggle("is-empty", !hasExpenses);
-    if (!hasExpenses) {
+    if (!hasExpenses || !available) {
       donut.style.background = "var(--bg-subtle)";
       return;
     }
@@ -325,7 +459,7 @@ export function initializeDashboardPage(
     donut.style.background = `conic-gradient(${segments.join(", ")})`;
     donut.setAttribute(
       "aria-label",
-      `Gastos realizados no mês: ${formatMoney(totals.expenseCents)}. ${categories
+      `Despesas no mês pela base ${reportingBasis === "accrual" ? "Competência" : "Caixa"}: ${formatMoney(totals.expenseCents)}. ${categories
         .map(
           (category) =>
             `${category.label}: ${formatMoney(category.amountCents)}, ${category.percentage}%`,
@@ -393,7 +527,11 @@ export function initializeDashboardPage(
   function renderInsight(): void {
     const today = localToday();
     const range = dashboardPeriodRange("month", today);
-    const currentEntries = entries.filter(
+    const available = reportingAvailable();
+    const reportEntries = reportingEntries(
+      reportingBasis === "cash" ? "daily" : "monthly",
+    );
+    const currentEntries = reportEntries.filter(
       (entry) =>
         entry.date >= range.startOn &&
         entry.date <= range.endOn &&
@@ -408,18 +546,19 @@ export function initializeDashboardPage(
       ),
     );
     const previousStart = `${previousMonth.getUTCFullYear()}-${String(previousMonth.getUTCMonth() + 1).padStart(2, "0")}-01`;
-    const previousEndDay = Math.min(
-      Number(today.slice(8, 10)),
-      new Date(
-        Date.UTC(
-          previousMonth.getUTCFullYear(),
-          previousMonth.getUTCMonth() + 1,
-          0,
-        ),
-      ).getUTCDate(),
-    );
+    const previousMonthLastDay = new Date(
+      Date.UTC(
+        previousMonth.getUTCFullYear(),
+        previousMonth.getUTCMonth() + 1,
+        0,
+      ),
+    ).getUTCDate();
+    const previousEndDay =
+      reportingBasis === "accrual"
+        ? previousMonthLastDay
+        : Math.min(Number(today.slice(8, 10)), previousMonthLastDay);
     const previousEnd = `${previousMonth.getUTCFullYear()}-${String(previousMonth.getUTCMonth() + 1).padStart(2, "0")}-${String(previousEndDay).padStart(2, "0")}`;
-    const previousEntries = entries.filter(
+    const previousEntries = reportEntries.filter(
       (entry) =>
         entry.date >= previousStart &&
         entry.date <= previousEnd &&
@@ -429,20 +568,33 @@ export function initializeDashboardPage(
 
     insightLabel.textContent = "UM OLHAR SOBRE O MÊS";
     insightSign.textContent = "·";
+    if (!available) {
+      insightTitle.textContent = "Os dados não estão disponíveis para comparação.";
+      insightCopy.textContent =
+        "Verifique os dados de cartão e a preferência de relatórios.";
+      insightFoot.textContent = "Nenhum total foi estimado.";
+      return;
+    }
     if (currentEntries.length === 0 || previousEntries.length === 0) {
       insightTitle.textContent = "Ainda não há histórico suficiente para comparar.";
       insightCopy.textContent =
-        "Registre as movimentações realizadas; valores em aberto ficam em Mensalidades e não entram nesta comparação.";
+        reportingBasis === "accrual"
+          ? "Registre compras e movimentações para comparar os meses pela competência das faturas."
+          : "Registre as movimentações realizadas; valores em aberto ficam em Mensalidades e não entram nesta comparação.";
       insightFoot.textContent = "Nenhum dado foi estimado.";
       return;
     }
     const currentTotal = amountOf(currentEntries);
     const previousTotal = amountOf(previousEntries);
     const difference = currentTotal - previousTotal;
+    const expensePhrase =
+      reportingBasis === "accrual"
+        ? "despesas por competência"
+        : "despesas pagas";
     insightSign.textContent = difference > 0 ? "↗" : difference < 0 ? "↘" : "·";
     if (difference === 0) {
       insightTitle.textContent = "Seus gastos estão no mesmo nível do período anterior.";
-      insightCopy.textContent = `Nos dois períodos, as despesas pagas somaram ${formatMoney(currentTotal)}.`;
+      insightCopy.textContent = `Nos dois períodos, as ${expensePhrase} somaram ${formatMoney(currentTotal)}.`;
     } else {
       insightTitle.textContent =
         difference > 0
@@ -450,7 +602,10 @@ export function initializeDashboardPage(
           : `Seus gastos estão ${formatMoney(moneyFromCents(Math.abs(difference)))} abaixo do período anterior.`;
       insightCopy.textContent = `Período atual: ${formatMoney(currentTotal)}. Mesmo intervalo anterior: ${formatMoney(previousTotal)}.`;
     }
-    insightFoot.textContent = "Comparação entre dias equivalentes dos dois meses.";
+    insightFoot.textContent =
+      reportingBasis === "accrual"
+        ? "Comparação entre meses pela competência das faturas."
+        : "Comparação entre dias equivalentes dos dois meses.";
   }
 
   for (const button of periodButtons) {
@@ -464,7 +619,11 @@ export function initializeDashboardPage(
   window.addEventListener("storage", (event) => {
     if (
       event.key === "organiza.transactions.v1" ||
-      event.key === investmentStorageKey
+      event.key === investmentStorageKey ||
+      event.key === creditLedgerStorageKey ||
+      event.key === reportingBasisStorageKey ||
+      event.key?.endsWith(`:${creditLedgerStorageKey}`) ||
+      event.key?.endsWith(`:${reportingBasisStorageKey}`)
     ) {
       refreshData();
     }

@@ -213,4 +213,18 @@ describe("financialInsights", () => {
       title: "Alimentação representa 100% das saídas pagas.",
     });
   });
+
+  it("labels insight totals as competence expenses when using accrual reporting", () => {
+    const insights = financialInsights(
+      [
+        entry("previous", "2026-11-10", "expense", 10_000),
+        entry("current", "2026-12-10", "expense", 20_000),
+      ],
+      "2026-12-23",
+      false,
+      "accrual",
+    );
+
+    expect(insights[0]?.title).toContain("despesas por competência");
+  });
 });

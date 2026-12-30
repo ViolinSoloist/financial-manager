@@ -1,7 +1,12 @@
 import type {
+  CreditCard,
+  CreditPurchase,
   FinancialAsset,
   FinancialEntry,
   FixedEntryTemplate,
+  InstallmentSnapshot,
+  InvoicePayment,
+  ReportingBasis,
 } from "../domain/model";
 import {
   getCustomTransactionCategories,
@@ -40,6 +45,24 @@ import {
   transactionStorageKey,
 } from "../storage/transaction-repository";
 import type { KeyValueStorage } from "../storage/transaction-repository";
+import {
+  creditLedgerStorageKey,
+  loadCreditLedger,
+  saveCreditLedger,
+} from "../storage/credit-ledger-repository";
+import {
+  isReportingBasis,
+  loadStoredReportingBasis,
+  reportingBasisStorageKey,
+  saveReportingBasis,
+} from "../storage/reporting-basis-repository";
+import {
+  assertCreditLedgerIntegrity,
+  isCreditCard,
+  isCreditPurchase,
+  isInstallmentSnapshot,
+  isInvoicePayment,
+} from "../domain/credit-cards";
 
 export type SyncRecordKind =
   | "transaction"
@@ -47,7 +70,14 @@ export type SyncRecordKind =
   | "budget"
   | "asset"
   | "suppression"
-  | "category-catalog";
+  | "category-catalog"
+  | "credit-card"
+  | "credit-purchase"
+  | "credit-installment"
+  | "invoice-payment"
+  | "reporting-preference";
+
+export type CreditLedgerConflictGroup = `credit-ledger:${string}`;
 
 interface SyncRecordBase<Kind extends SyncRecordKind, Value> {
   readonly key: string;
@@ -62,7 +92,12 @@ export type SyncRecord =
   | SyncRecordBase<"budget", MonthlyBudget>
   | SyncRecordBase<"asset", FinancialAsset>
   | SyncRecordBase<"suppression", true>
-  | SyncRecordBase<"category-catalog", readonly CustomTransactionCategory[]>;
+  | SyncRecordBase<"category-catalog", readonly CustomTransactionCategory[]>
+  | SyncRecordBase<"credit-card", CreditCard>
+  | SyncRecordBase<"credit-purchase", CreditPurchase>
+  | SyncRecordBase<"credit-installment", InstallmentSnapshot>
+  | SyncRecordBase<"invoice-payment", InvoicePayment>
+  | SyncRecordBase<"reporting-preference", ReportingBasis>;
 
 export interface SyncWritableStorage extends KeyValueStorage {
   removeItem(key: string): void;
@@ -75,6 +110,7 @@ export interface SyncConflict {
   readonly base: SyncRecord | null;
   readonly local: SyncRecord | null;
   readonly remote: SyncRecord | null;
+  readonly group?: CreditLedgerConflictGroup;
 }
 
 export interface SyncMergeResult {
@@ -90,6 +126,8 @@ const storageKeys = [
   budgetStorageKey,
   investmentStorageKey,
   categoryStorageKey,
+  creditLedgerStorageKey,
+  reportingBasisStorageKey,
 ] as const;
 
 export class SyncDataError extends Error {
@@ -103,6 +141,29 @@ export function syncRecordKey(kind: SyncRecordKind, id: string): string {
   return `${kind}:${encodeURIComponent(id)}`;
 }
 
+export function creditLedgerConflictGroup(
+  cardId: string,
+): CreditLedgerConflictGroup {
+  return `credit-ledger:${encodeURIComponent(cardId)}`;
+}
+
+export function isCreditLedgerConflictGroup(
+  value: unknown,
+): value is CreditLedgerConflictGroup {
+  if (typeof value !== "string" || !value.startsWith("credit-ledger:")) {
+    return false;
+  }
+  const encodedCardId = value.slice("credit-ledger:".length);
+  if (!encodedCardId) {
+    return false;
+  }
+  try {
+    return encodeURIComponent(decodeURIComponent(encodedCardId)) === encodedCardId;
+  } catch {
+    return false;
+  }
+}
+
 export function readSyncRecords(
   storage: KeyValueStorage,
 ): Map<string, SyncRecord> {
@@ -111,6 +172,8 @@ export function readSyncRecords(
   const monthlyBudgets = loadBudgets(storage);
   const assets = loadInvestments(storage);
   const customCategories = loadCustomCategories(storage);
+  const creditLedger = loadCreditLedger(storage);
+  const reportingBasis = loadStoredReportingBasis(storage);
   const records = [
     ...transactionState.entries.map((entry) => ({
       key: syncRecordKey("transaction", entry.id),
@@ -144,6 +207,40 @@ export function readSyncRecords(
       id: asset.id,
       value: asset,
     })),
+    ...creditLedger.cards.map((card) => ({
+      key: syncRecordKey("credit-card", card.id),
+      kind: "credit-card" as const,
+      id: card.id,
+      value: card,
+    })),
+    ...creditLedger.purchases.map((purchase) => ({
+      key: syncRecordKey("credit-purchase", purchase.id),
+      kind: "credit-purchase" as const,
+      id: purchase.id,
+      value: purchase,
+    })),
+    ...creditLedger.installments.map((installment) => ({
+      key: syncRecordKey("credit-installment", installment.id),
+      kind: "credit-installment" as const,
+      id: installment.id,
+      value: installment,
+    })),
+    ...creditLedger.payments.map((payment) => ({
+      key: syncRecordKey("invoice-payment", payment.id),
+      kind: "invoice-payment" as const,
+      id: payment.id,
+      value: payment,
+    })),
+    ...(reportingBasis === null
+      ? []
+      : [
+          {
+            key: syncRecordKey("reporting-preference", "global"),
+            kind: "reporting-preference" as const,
+            id: "global",
+            value: reportingBasis,
+          },
+        ]),
     ...(customCategories.length > 0
       ? [
           {
@@ -169,7 +266,12 @@ function isSyncRecordKind(value: unknown): value is SyncRecordKind {
     value === "budget" ||
     value === "asset" ||
     value === "suppression" ||
-    value === "category-catalog"
+    value === "category-catalog" ||
+    value === "credit-card" ||
+    value === "credit-purchase" ||
+    value === "credit-installment" ||
+    value === "invoice-payment" ||
+    value === "reporting-preference"
   );
 }
 
@@ -207,6 +309,16 @@ export function validateSyncRecord(value: unknown): value is SyncRecord {
         value.id === "custom" &&
         isCustomTransactionCategoryList(value.value)
       );
+    case "credit-card":
+      return isCreditCard(value.value) && value.value.id === value.id;
+    case "credit-purchase":
+      return isCreditPurchase(value.value) && value.value.id === value.id;
+    case "credit-installment":
+      return isInstallmentSnapshot(value.value) && value.value.id === value.id;
+    case "invoice-payment":
+      return isInvoicePayment(value.value) && value.value.id === value.id;
+    case "reporting-preference":
+      return value.id === "global" && isReportingBasis(value.value);
     default:
       return false;
   }
@@ -231,6 +343,104 @@ function makeMemoryStorage(): {
   };
 }
 
+function isCreditLedgerRecordKind(kind: SyncRecordKind): boolean {
+  return (
+    kind === "credit-card" ||
+    kind === "credit-purchase" ||
+    kind === "credit-installment" ||
+    kind === "invoice-payment"
+  );
+}
+
+function creditCardIdForSyncRecord(record: SyncRecord): string | null {
+  switch (record.kind) {
+    case "credit-card":
+      return record.value.id;
+    case "credit-purchase":
+    case "credit-installment":
+    case "invoice-payment":
+      return record.value.cardId;
+    default:
+      return null;
+  }
+}
+
+function assertCreditLedgerFacts(
+  cards: readonly CreditCard[],
+  purchases: readonly CreditPurchase[],
+  installments: readonly InstallmentSnapshot[],
+  payments: readonly InvoicePayment[],
+): void {
+  try {
+    const cardIds = new Set(cards.map((card) => card.id));
+    if (
+      purchases.some((purchase) => !cardIds.has(purchase.cardId)) ||
+      payments.some((payment) => !cardIds.has(payment.cardId))
+    ) {
+      throw new RangeError("Um fato de cartão referencia um cartão ausente.");
+    }
+    assertCreditLedgerIntegrity({ purchases, installments, payments });
+  } catch (cause) {
+    throw new SyncDataError(
+      "A sincronização encontrou fatos de cartão incompatíveis. Os dados foram preservados.",
+      { cause },
+    );
+  }
+}
+
+function assertCreditLedgerRecords(
+  records: ReadonlyMap<string, SyncRecord>,
+): void {
+  const cards: CreditCard[] = [];
+  const purchases: CreditPurchase[] = [];
+  const installments: InstallmentSnapshot[] = [];
+  const payments: InvoicePayment[] = [];
+  for (const record of records.values()) {
+    switch (record.kind) {
+      case "credit-card":
+        cards.push(record.value);
+        break;
+      case "credit-purchase":
+        purchases.push(record.value);
+        break;
+      case "credit-installment":
+        installments.push(record.value);
+        break;
+      case "invoice-payment":
+        payments.push(record.value);
+        break;
+    }
+  }
+  assertCreditLedgerFacts(cards, purchases, installments, payments);
+}
+
+function creditLedgerRecordsAreValid(
+  records: ReadonlyMap<string, SyncRecord>,
+): boolean {
+  try {
+    assertCreditLedgerRecords(records);
+    return true;
+  } catch (error) {
+    if (error instanceof SyncDataError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function creditLedgerRecordsForCardAreValid(
+  records: ReadonlyMap<string, SyncRecord>,
+  cardId: string,
+): boolean {
+  return creditLedgerRecordsAreValid(
+    new Map(
+      [...records].filter(
+        ([, record]) => creditCardIdForSyncRecord(record) === cardId,
+      ),
+    ),
+  );
+}
+
 export function writeSyncRecords(
   records: ReadonlyMap<string, SyncRecord>,
   storage: SyncWritableStorage,
@@ -240,6 +450,11 @@ export function writeSyncRecords(
   const budgets: MonthlyBudget[] = [];
   const assets: FinancialAsset[] = [];
   const suppressions: string[] = [];
+  const cards: CreditCard[] = [];
+  const purchases: CreditPurchase[] = [];
+  const installments: InstallmentSnapshot[] = [];
+  const payments: InvoicePayment[] = [];
+  let reportingBasis: ReportingBasis | null = null;
   let customCategories: readonly CustomTransactionCategory[] = [];
 
   for (const [key, record] of records) {
@@ -267,8 +482,25 @@ export function writeSyncRecords(
       case "category-catalog":
         customCategories = record.value;
         break;
+      case "credit-card":
+        cards.push(record.value);
+        break;
+      case "credit-purchase":
+        purchases.push(record.value);
+        break;
+      case "credit-installment":
+        installments.push(record.value);
+        break;
+      case "invoice-payment":
+        payments.push(record.value);
+        break;
+      case "reporting-preference":
+        reportingBasis = record.value;
+        break;
     }
   }
+
+  assertCreditLedgerFacts(cards, purchases, installments, payments);
 
   const previousCategories = getCustomTransactionCategories();
   setCustomTransactionCategories(customCategories);
@@ -279,6 +511,10 @@ export function writeSyncRecords(
     saveBudgets(budgets, staged.storage);
     saveInvestments(assets, staged.storage);
     saveCustomCategories(customCategories, staged.storage);
+    saveCreditLedger({ cards, purchases, installments, payments }, staged.storage);
+    if (reportingBasis !== null) {
+      saveReportingBasis(reportingBasis, staged.storage);
+    }
   } catch (cause) {
     setCustomTransactionCategories(previousCategories);
     throw cause;
@@ -291,7 +527,10 @@ export function writeSyncRecords(
     for (const key of storageKeys) {
       const value = staged.values.get(key);
       if (value === undefined) {
-        if (key === categoryStorageKey) {
+        if (
+          key === categoryStorageKey ||
+          key === reportingBasisStorageKey
+        ) {
           storage.removeItem(key);
           continue;
         }
@@ -364,6 +603,29 @@ function setOrDelete(
   }
 }
 
+export function applySyncConflictChoice(
+  records: ReadonlyMap<string, SyncRecord>,
+  conflicts: readonly SyncConflict[],
+  key: string,
+  choice: "local" | "remote",
+): Map<string, SyncRecord> {
+  const conflict = conflicts.find((item) => item.key === key);
+  if (!conflict) {
+    throw new SyncDataError("O conflito selecionado não está mais disponível.");
+  }
+
+  const selectedConflicts =
+    conflict.group
+      ? conflicts.filter((item) => item.group === conflict.group)
+      : [conflict];
+  const result = new Map(records);
+  for (const related of selectedConflicts) {
+    setOrDelete(result, related.key, related[choice]);
+  }
+  assertCreditLedgerRecords(result);
+  return result;
+}
+
 export function syncRecordsEqual(
   first: SyncRecord | null | undefined,
   second: SyncRecord | null | undefined,
@@ -392,6 +654,10 @@ export function mergeSyncRecords(
   remote: ReadonlyMap<string, SyncRecord>,
   existingConflicts: readonly SyncConflict[] = [],
 ): SyncMergeResult {
+  assertCreditLedgerRecords(baseline);
+  assertCreditLedgerRecords(local);
+  assertCreditLedgerRecords(remote);
+
   const localResult = new Map(local);
   const remoteResult = new Map(remote);
   const baselineResult = new Map(baseline);
@@ -449,6 +715,83 @@ export function mergeSyncRecords(
     setOrDelete(baselineResult, key, selected);
   }
 
+  const cardIds = new Set<string>();
+  for (const records of [baseline, local, remote]) {
+    for (const record of records.values()) {
+      if (isCreditLedgerRecordKind(record.kind)) {
+        const cardId = creditCardIdForSyncRecord(record);
+        if (cardId) {
+          cardIds.add(cardId);
+        }
+      }
+    }
+  }
+
+  const cardsToGroup = new Set<string>();
+  for (const cardId of cardIds) {
+    if (
+      !creditLedgerRecordsForCardAreValid(localResult, cardId) ||
+      !creditLedgerRecordsForCardAreValid(remoteResult, cardId) ||
+      !creditLedgerRecordsForCardAreValid(baselineResult, cardId)
+    ) {
+      cardsToGroup.add(cardId);
+    }
+  }
+  for (const conflict of conflicts) {
+    const record =
+      local.get(conflict.key) ??
+      remote.get(conflict.key) ??
+      baseline.get(conflict.key);
+    const cardId = record ? creditCardIdForSyncRecord(record) : null;
+    if (cardId) {
+      cardsToGroup.add(cardId);
+    }
+  }
+
+  for (const cardId of cardsToGroup) {
+    for (const key of keys) {
+      const record = local.get(key) ?? remote.get(key) ?? baseline.get(key);
+      if (!record || creditCardIdForSyncRecord(record) !== cardId) {
+        continue;
+      }
+      const baseRecord = baseline.get(key) ?? null;
+      const localRecord = local.get(key) ?? null;
+      const remoteRecord = remote.get(key) ?? null;
+      setOrDelete(localResult, key, localRecord);
+      setOrDelete(remoteResult, key, remoteRecord);
+      setOrDelete(baselineResult, key, baseRecord);
+
+      if (sameRecord(localRecord, remoteRecord)) {
+        continue;
+      }
+      const groupConflict: SyncConflict = {
+        key,
+        kind: record.kind,
+        id: record.id,
+        base: baseRecord,
+        local: localRecord,
+        remote: remoteRecord,
+        group: creditLedgerConflictGroup(cardId),
+      };
+      const existingIndex = conflicts.findIndex((item) => item.key === key);
+      if (existingIndex >= 0) {
+        conflicts[existingIndex] = groupConflict;
+      } else {
+        conflicts.push(groupConflict);
+      }
+    }
+  }
+
+  if (
+    !creditLedgerRecordsAreValid(localResult) ||
+    !creditLedgerRecordsAreValid(remoteResult) ||
+    !creditLedgerRecordsAreValid(baselineResult)
+  ) {
+    throw new SyncDataError(
+      "Não foi possível separar as alterações conflitantes dos cartões. Os dados foram preservados.",
+    );
+  }
+
   return {
     local: localResult,
     remote: remoteResult,
@@ -467,6 +810,11 @@ export function recordCountByKind(
     asset: 0,
     suppression: 0,
     "category-catalog": 0,
+    "credit-card": 0,
+    "credit-purchase": 0,
+    "credit-installment": 0,
+    "invoice-payment": 0,
+    "reporting-preference": 0,
   };
   for (const record of records.values()) {
     counts[record.kind] +=

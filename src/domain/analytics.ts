@@ -4,6 +4,7 @@ import { addMoney, formatMoney, moneyFromCents } from "./money";
 import type {
   FinancialEntry,
   LocalDate,
+  ReportingBasis,
   TransactionClassification,
   TransactionDirection,
 } from "./model";
@@ -438,6 +439,7 @@ export function financialInsights(
   entries: readonly FinancialEntry[],
   today: LocalDate,
   compareFullMonth = false,
+  basis: ReportingBasis = "cash",
 ): FinancialInsight[] {
   const comparison = compareWithPreviousMonth(entries, today, compareFullMonth);
   if (!comparison.hasCurrentData || !comparison.hasPreviousData) {
@@ -459,14 +461,16 @@ export function financialInsights(
   const previousPeriodCopy = compareFullMonth
     ? `em ${comparison.previousRange.label}`
     : "no mesmo intervalo do mês passado";
+  const expenseLabel =
+    basis === "accrual" ? "despesas por competência" : "saídas pagas";
 
   if (change > 0) {
     insights.push({
       kind: "caution",
       title:
         changePercent === null
-          ? "Há saídas pagas neste intervalo e nenhuma no período anterior."
-          : `As saídas pagas aumentaram ${changePercent}% no período comparável.`,
+          ? `Há ${expenseLabel} neste intervalo e nenhuma no período anterior.`
+          : `As ${expenseLabel} aumentaram ${changePercent}% no período comparável.`,
       detail: `Foram ${formatMoney(currentExpenses)} ${currentPeriodCopy}, contra ${formatMoney(previousExpenses)} ${previousPeriodCopy}.`,
     });
   } else if (change < 0) {
@@ -474,15 +478,18 @@ export function financialInsights(
       kind: "positive",
       title:
         changePercent === null
-          ? "As saídas pagas diminuíram em relação ao período anterior."
-          : `As saídas pagas diminuíram ${changePercent}% no período comparável.`,
+          ? `As ${expenseLabel} diminuíram em relação ao período anterior.`
+          : `As ${expenseLabel} diminuíram ${changePercent}% no período comparável.`,
       detail: `Foram ${formatMoney(currentExpenses)} ${currentPeriodCopy}, contra ${formatMoney(previousExpenses)} ${previousPeriodCopy}.`,
     });
   } else {
     insights.push({
       kind: "neutral",
-      title: "As saídas pagas mantiveram o mesmo valor do período anterior.",
-      detail: `Nos dois intervalos, foram pagos ${formatMoney(currentExpenses)}.`,
+      title: `As ${expenseLabel} mantiveram o mesmo valor do período anterior.`,
+      detail:
+        basis === "accrual"
+          ? `Nos dois intervalos, foram contabilizados ${formatMoney(currentExpenses)}.`
+          : `Nos dois intervalos, foram pagos ${formatMoney(currentExpenses)}.`,
     });
   }
 
@@ -495,7 +502,7 @@ export function financialInsights(
   if (leadingCategory && leadingCategory.percentage >= 50) {
     insights.push({
       kind: "neutral",
-      title: `${leadingCategory.label} representa ${leadingCategory.percentage}% das saídas pagas.`,
+      title: `${leadingCategory.label} representa ${leadingCategory.percentage}% das ${expenseLabel}.`,
       detail: `${formatMoney(leadingCategory.amountCents)} de ${formatMoney(currentExpenses)} ${currentPeriodCopy}.`,
     });
   }
@@ -503,8 +510,7 @@ export function financialInsights(
   if (comparison.current.netCashFlowCents < 0) {
     insights.push({
       kind: "caution",
-      title:
-        "As saídas pagas superaram as entradas recebidas neste intervalo.",
+      title: `As ${expenseLabel} superaram as entradas recebidas neste intervalo.`,
       detail: `A diferença foi de ${formatMoney(moneyFromCents(Math.abs(comparison.current.netCashFlowCents)))}.`,
     });
   }

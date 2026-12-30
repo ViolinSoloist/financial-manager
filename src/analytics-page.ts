@@ -1,5 +1,9 @@
 import { calculatePeriodTotals } from "./domain/calculations";
 import {
+  monthlyReportingEntriesAsFinancialEntries,
+  selectReportingEntries,
+} from "./domain/credit-cards";
+import {
   compareWithPreviousMonth,
   dailyFinancialFlow,
   expensesByCategory,
@@ -15,6 +19,7 @@ import type {
   FinancialEntry,
   FixedEntryTemplate,
   LocalDate,
+  ReportingBasis,
 } from "./domain/model";
 import { monthlyEquivalentCents } from "./domain/fixed-template-schedule";
 import { financialDataChangedEvent } from "./financial-data-events";
@@ -25,6 +30,17 @@ import {
   TransactionStorageError,
 } from "./storage/transaction-repository";
 import type { KeyValueStorage } from "./storage/transaction-repository";
+import {
+  CreditLedgerStorageError,
+  creditLedgerStorageKey,
+  loadCreditLedger,
+} from "./storage/credit-ledger-repository";
+import type { CreditLedgerData } from "./storage/credit-ledger-repository";
+import {
+  loadReportingBasis,
+  ReportingBasisStorageError,
+  reportingBasisStorageKey,
+} from "./storage/reporting-basis-repository";
 
 type MoneyCents = ReturnType<typeof moneyFromCents>;
 
@@ -315,6 +331,11 @@ export function initializeAnalyticsPage(
   const incomeTotal = requiredElement<HTMLElement>("#analytics-income-total");
   const expenseTotal = requiredElement<HTMLElement>("#analytics-expense-total");
   const netTotal = requiredElement<HTMLElement>("#analytics-net-total");
+  const expenseHeading =
+    requiredElement<HTMLElement>("#analytics-expense-heading");
+  const netHeading = requiredElement<HTMLElement>("#analytics-net-heading");
+  const netDescription =
+    requiredElement<HTMLElement>("#analytics-net-description");
   const incomePeriod = requiredElement<HTMLElement>("#analytics-income-period");
   const expensePeriod = requiredElement<HTMLElement>("#analytics-expense-period");
   const rangeButtons = Array.from(
@@ -322,6 +343,7 @@ export function initializeAnalyticsPage(
   );
   const trendCaption = requiredElement<HTMLElement>("#analytics-trend-caption");
   const trendTitle = requiredElement<HTMLElement>("#analytics-trend-title");
+  const basisLabel = requiredElement<HTMLElement>("#analytics-basis-label");
   const monthlyChart = requiredElement<SVGSVGElement>("#analytics-month-chart");
   const monthlyChartEmpty = requiredElement<HTMLElement>("#analytics-month-chart-empty");
   const seriesButtons = Array.from(
@@ -341,6 +363,9 @@ export function initializeAnalyticsPage(
     groupedNote: requiredElement<HTMLElement>("#analytics-category-grouped-note"),
     empty: requiredElement<HTMLElement>("#analytics-category-empty"),
   };
+  const expenseDonutTotalLabel = requiredElement<HTMLElement>(
+    "#analytics-category-total-label",
+  );
 
   const incomeDonut: DonutWidgetElements = {
     eyebrow: requiredElement<HTMLElement>("#analytics-income-source-eyebrow"),
@@ -400,11 +425,46 @@ export function initializeAnalyticsPage(
   }
 
   let entries: FinancialEntry[] = [];
+  let creditLedger: CreditLedgerData = {
+    cards: [],
+    purchases: [],
+    installments: [],
+    payments: [],
+  };
+  let reportingBasis: ReportingBasis = "cash";
   let entriesAvailable = true;
+  let creditLedgerAvailable = true;
+  let reportingBasisAvailable = true;
   let monthsToShow: 7 | 30 | 6 | 12 = 6;
   let seriesMode: "movements" | "net" = "movements";
   let selectedMonthKey: string | null = null;
   let renderedMonthSignature = "";
+
+  function reportingAvailable(): boolean {
+    return entriesAvailable && creditLedgerAvailable && reportingBasisAvailable;
+  }
+
+  function reportingEntries(granularity: "daily" | "monthly"): FinancialEntry[] {
+    if (!reportingAvailable()) {
+      return [];
+    }
+    if (granularity === "daily") {
+      return selectReportingEntries(
+        entries,
+        creditLedger,
+        reportingBasis,
+        "daily",
+      );
+    }
+    return monthlyReportingEntriesAsFinancialEntries(
+      selectReportingEntries(
+        entries,
+        creditLedger,
+        reportingBasis,
+        "monthly",
+      ),
+    );
+  }
 
   function currentTemplates(): FixedEntryTemplate[] {
     return [
@@ -414,8 +474,8 @@ export function initializeAnalyticsPage(
   }
 
   function currentActiveContext(today: LocalDate): ActivePeriodContext {
-    const availableMonths = entriesAvailable
-      ? listAnalyticsMonths(entries, today, 1)
+    const availableMonths = reportingAvailable()
+      ? listAnalyticsMonths(reportingEntries("monthly"), today, 1)
       : [];
     const currentMonthKey = today.slice(0, 7);
     const matchingSelection = selectedMonthKey
@@ -455,7 +515,7 @@ export function initializeAnalyticsPage(
 
   function syncMonthSelect(context: ActivePeriodContext): void {
     if (
-      !entriesAvailable ||
+      !reportingAvailable() ||
       context.availableMonths.length === 0 ||
       !context.selectedOption
     ) {
@@ -492,10 +552,10 @@ export function initializeAnalyticsPage(
     monthSelect.disabled = context.availableMonths.length <= 1;
 
     const settledCount = context.selectedOption.settledCount;
-    const settledText = `${settledCount} ${settledCount === 1 ? "realizado" : "realizados"}`;
+    const settledText = `${settledCount} ${settledCount === 1 ? "item contabilizado" : "itens contabilizados"}`;
     if (context.availableMonths.length <= 1) {
       monthMeta.textContent =
-        "Outros meses aparecem quando houver lançamentos realizados.";
+        "Outros meses aparecem quando houver movimentações contabilizadas.";
       monthMeta.classList.remove("is-historical");
       monthMeta.hidden = false;
     } else if (!context.selectedOption.isCurrent) {
@@ -503,7 +563,9 @@ export function initializeAnalyticsPage(
       monthMeta.classList.add("is-historical");
       monthMeta.hidden = false;
     } else {
-      monthMeta.textContent = `Parcial · ${settledText}`;
+      monthMeta.textContent = reportingBasis === "accrual"
+        ? `Mês atual · ${settledText}`
+        : `Parcial · ${settledText}`;
       monthMeta.classList.remove("is-historical");
       monthMeta.hidden = false;
     }
@@ -525,7 +587,7 @@ export function initializeAnalyticsPage(
     elements.eyebrow.textContent = config.eyebrowText;
     elements.empty.textContent = config.emptyText;
 
-    if (!entriesAvailable) {
+    if (!reportingAvailable()) {
       elements.headerTotal.textContent = "—";
       elements.donutTotal.textContent = "—";
       elements.donut.style.background = "";
@@ -630,6 +692,42 @@ export function initializeAnalyticsPage(
         throw error;
       }
     }
+    try {
+      creditLedger = loadCreditLedger(storage);
+      creditLedgerAvailable = true;
+    } catch (error) {
+      creditLedgerAvailable = false;
+      if (
+        error instanceof CreditLedgerStorageError ||
+        error instanceof DOMException
+      ) {
+        errors.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar as compras de cartão salvas.",
+        );
+      } else {
+        throw error;
+      }
+    }
+    try {
+      reportingBasis = loadReportingBasis(storage);
+      reportingBasisAvailable = true;
+    } catch (error) {
+      reportingBasisAvailable = false;
+      if (
+        error instanceof ReportingBasisStorageError ||
+        error instanceof DOMException
+      ) {
+        errors.push(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível acessar a base dos relatórios.",
+        );
+      } else {
+        throw error;
+      }
+    }
     if (!fixedTemplateCatalog.isAvailable()) {
       errors.push("Não foi possível carregar os compromissos fixos.");
     }
@@ -643,29 +741,38 @@ export function initializeAnalyticsPage(
     const context = currentActiveContext(today);
     syncMonthSelect(context);
 
-    const monthEntries = entries.filter(
+    const available = reportingAvailable();
+    const monthEntries = reportingEntries("monthly").filter(
       (entry) =>
         entry.date >= context.range.startOn &&
         entry.date <= context.range.endOn,
     );
     const monthTotals = calculatePeriodTotals(monthEntries);
 
-    incomeTotal.textContent = entriesAvailable
+    incomeTotal.textContent = available
       ? formatMoney(monthTotals.incomeCents)
       : "—";
-    expenseTotal.textContent = entriesAvailable
+    expenseTotal.textContent = available
       ? formatMoney(monthTotals.expenseCents)
       : "—";
-    netTotal.textContent = entriesAvailable
+    netTotal.textContent = available
       ? formatMoney(monthTotals.netCashFlowCents)
       : "—";
+    const basisName =
+      reportingBasis === "accrual" ? "Competência" : "Caixa";
+    expenseHeading.textContent =
+      reportingBasis === "accrual" ? "Despesas na competência" : "Despesas pagas";
+    netHeading.textContent = `Fluxo líquido · ${basisName}`;
+    netDescription.textContent =
+      reportingBasis === "accrual"
+        ? "Entradas recebidas menos parcelas no mês da fatura"
+        : "Entradas recebidas menos despesas pagas";
+    basisLabel.textContent = basisName;
     incomePeriod.textContent = context.periodCaption;
     expensePeriod.textContent = context.periodCaption;
     summaryGrid?.setAttribute(
       "aria-label",
-      context.isCurrent || !context.selectedOption
-        ? "Resumo deste mês"
-        : `Resumo de ${context.selectedOption.label.toLocaleLowerCase("pt-BR")}`,
+      `${context.isCurrent || !context.selectedOption ? "Resumo deste mês" : `Resumo de ${context.selectedOption.label.toLocaleLowerCase("pt-BR")}`} · base ${basisName}`,
     );
 
     renderMonthlyChart(today, context, animateChart);
@@ -682,12 +789,13 @@ export function initializeAnalyticsPage(
     animate: boolean,
   ): void {
     const isDaily = monthsToShow === 7 || monthsToShow === 30;
+    const chartEntries = reportingEntries(isDaily ? "daily" : "monthly");
     const dailyFlows = isDaily
-      ? dailyFinancialFlow(entries, today, monthsToShow)
+      ? dailyFinancialFlow(chartEntries, today, monthsToShow)
       : null;
     const monthlyFlows = isDaily
       ? null
-      : monthlyFinancialFlow(entries, today, monthsToShow);
+      : monthlyFinancialFlow(chartEntries, today, monthsToShow);
     const hasMovements = isDaily
       ? dailyFlows?.some((flow) =>
           seriesMode === "net"
@@ -767,14 +875,16 @@ export function initializeAnalyticsPage(
 
     const captionParts: string[] = [];
     trendTitle.textContent =
-      seriesMode === "net"
-        ? "Fluxo líquido realizado"
-        : "Entradas e despesas realizadas";
+      seriesMode === "net" ? "Fluxo líquido" : "Entradas e despesas";
     legendIncome.hidden = seriesMode !== "movements";
     legendExpense.hidden = seriesMode !== "movements";
     legendNet.hidden = seriesMode !== "net";
     if (!isDaily && monthlyFlows?.at(-1)?.isPartial) {
-      captionParts.push("O mês atual está parcial.");
+      captionParts.push(
+        reportingBasis === "accrual"
+          ? "A competência atual considera as parcelas registradas."
+          : "O mês atual está parcial.",
+      );
     }
     if (!isDaily && context.selectedOption !== null && selectedIndex === undefined) {
       captionParts.push(
@@ -788,11 +898,19 @@ export function initializeAnalyticsPage(
           : "Últimos 30 dias, incluindo todos os dias.",
       );
     }
-    captionParts.push("Valores em aberto ficam em Mensalidades.");
+    captionParts.push(
+      isDaily
+        ? reportingBasis === "accrual"
+          ? "Parcelas sem dia próprio não aparecem nos gráficos diários."
+          : "Faturas pagas são detalhadas por categoria na data do pagamento."
+        : reportingBasis === "accrual"
+          ? "As parcelas entram no mês da fatura; o pagamento não é contado novamente."
+          : "As despesas de cartão entram quando a fatura é paga.",
+    );
     trendCaption.textContent =
       seriesMode === "net"
-        ? `Linha com pontos mostra o fluxo líquido realizado. ${captionParts.join(" ")}`
-        : `Linhas com pontos mostram entradas e despesas realizadas. ${captionParts.join(" ")}`;
+        ? `Linha com pontos mostra o fluxo líquido na base ${reportingBasis === "accrual" ? "Competência" : "Caixa"}. ${captionParts.join(" ")}`
+        : `Linhas com pontos mostram entradas e despesas na base ${reportingBasis === "accrual" ? "Competência" : "Caixa"}. ${captionParts.join(" ")}`;
 
     renderPointLineChart(
       monthlyChart,
@@ -801,17 +919,28 @@ export function initializeAnalyticsPage(
       (value) => formatMoney(moneyFromCents(value)),
       { animate, selectedIndex },
     );
-    monthlyChart.toggleAttribute("hidden", !hasMovements);
-    monthlyChartEmpty.hidden = hasMovements || !entriesAvailable;
-    monthlyChartEmpty.textContent =
-      isDaily
+    monthlyChart.toggleAttribute(
+      "hidden",
+      !hasMovements || !reportingAvailable(),
+    );
+    monthlyChartEmpty.hidden = hasMovements && reportingAvailable();
+    monthlyChartEmpty.textContent = !reportingAvailable()
+      ? "Dados do gráfico indisponíveis."
+      : isDaily
         ? "Sem transações no período selecionado"
-        : "O gráfico aparecerá quando houver movimentações realizadas.";
+        : "O gráfico aparecerá quando houver movimentações contabilizadas.";
   }
 
   function renderExpensesDonut(context: ActivePeriodContext): void {
     const monthLabelText = context.selectedOption?.label;
-    const items = expensesByCategory(entries, context.range).map((category) => ({
+    expenseDonutTotalLabel.textContent =
+      reportingBasis === "accrual" ? "Total por competência" : "Total pago";
+    const basisWord =
+      reportingBasis === "accrual" ? "por competência" : "pagas";
+    const items = expensesByCategory(
+      reportingEntries("monthly"),
+      context.range,
+    ).map((category) => ({
       label: category.label,
       amountCents: category.amountCents,
     }));
@@ -819,12 +948,16 @@ export function initializeAnalyticsPage(
     renderDonutWidget(expenseDonut, items, {
       eyebrowText:
         context.isCurrent || !monthLabelText
-          ? "Despesas pagas neste mês"
-          : `Despesas pagas · ${monthLabelText}`,
+          ? `Despesas ${basisWord} neste mês`
+          : `Despesas ${basisWord} · ${monthLabelText}`,
       emptyText:
         context.isCurrent || !monthLabelText
-          ? "Nenhuma despesa paga neste mês."
-          : `Nenhuma despesa paga em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`,
+          ? reportingBasis === "accrual"
+            ? "Nenhuma despesa por competência neste mês."
+            : "Nenhuma despesa paga neste mês."
+          : reportingBasis === "accrual"
+            ? `Nenhuma despesa por competência em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`
+            : `Nenhuma despesa paga em ${monthLabelText.toLocaleLowerCase("pt-BR")}.`,
       ariaTitle: "Distribuição das despesas por categoria",
       palette: EXPENSE_DONUT_PALETTE,
       otherColor: EXPENSE_OTHER_COLOR,
@@ -835,7 +968,10 @@ export function initializeAnalyticsPage(
 
   function renderIncomeSourcesDonut(context: ActivePeriodContext): void {
     const monthLabelText = context.selectedOption?.label;
-    const items = incomeSourcesByOrigin(entries, context.range);
+    const items = incomeSourcesByOrigin(
+      reportingEntries("monthly"),
+      context.range,
+    );
 
     renderDonutWidget(incomeDonut, items, {
       eyebrowText:
@@ -855,25 +991,29 @@ export function initializeAnalyticsPage(
   }
 
   function renderComparison(context: ActivePeriodContext): void {
+    const reportEntries = reportingEntries(
+      reportingBasis === "cash" ? "daily" : "monthly",
+    );
     const comparison = compareWithPreviousMonth(
-      entries,
+      reportEntries,
       context.referenceDate,
-      !context.isCurrent,
+      !context.isCurrent || reportingBasis === "accrual",
     );
     const canCompare =
       comparison.hasCurrentData &&
       comparison.hasPreviousData &&
-      entriesAvailable;
-    comparisonEyebrow.textContent = context.isCurrent
-      ? "Mesmo intervalo do mês anterior"
-      : canCompare
-        ? `Mês completo vs. ${comparison.previousRange.label}`
-        : "Mês completo comparado ao mês anterior";
+      reportingAvailable();
+    comparisonEyebrow.textContent =
+      context.isCurrent && reportingBasis !== "accrual"
+        ? "Mesmo intervalo do mês anterior"
+        : canCompare
+          ? `Mês completo vs. ${comparison.previousRange.label}`
+          : "Mês completo comparado ao mês anterior";
     comparisonList.replaceChildren();
 
     if (!canCompare) {
       comparisonList.hidden = true;
-      comparisonEmpty.hidden = !entriesAvailable;
+      comparisonEmpty.hidden = !reportingAvailable();
       return;
     }
     comparisonEmpty.hidden = true;
@@ -899,7 +1039,10 @@ export function initializeAnalyticsPage(
         previous: comparison.previous.incomeCents,
       },
       {
-        label: "Despesas pagas",
+        label:
+          reportingBasis === "accrual"
+            ? "Despesas por competência"
+            : "Despesas pagas",
         current: comparison.current.expenseCents,
         previous: comparison.previous.expenseCents,
       },
@@ -957,13 +1100,19 @@ export function initializeAnalyticsPage(
   }
 
   function renderInsights(context: ActivePeriodContext): void {
+    const reportEntries = reportingEntries(
+      reportingBasis === "cash" ? "daily" : "monthly",
+    );
+    const compareFullMonth =
+      !context.isCurrent || reportingBasis === "accrual";
     const insights = financialInsights(
-      entries,
+      reportEntries,
       context.referenceDate,
-      !context.isCurrent,
+      compareFullMonth,
+      reportingBasis,
     );
     insightsList.replaceChildren();
-    if (!entriesAvailable) {
+    if (!reportingAvailable()) {
       const item = document.createElement("li");
       item.textContent =
         "As observações estão indisponíveis porque os lançamentos não puderam ser carregados.";
@@ -973,7 +1122,7 @@ export function initializeAnalyticsPage(
     if (insights.length === 0) {
       const item = document.createElement("li");
       item.textContent =
-        entries.length === 0
+        reportEntries.length === 0
           ? "Registre entradas e despesas para começar a acompanhar seus padrões."
           : context.isCurrent
             ? "Ainda não há dados realizados em períodos comparáveis. As observações aparecem quando houver histórico suficiente."
@@ -1042,7 +1191,11 @@ export function initializeAnalyticsPage(
   window.addEventListener("storage", (event) => {
     if (
       event.key === "organiza.transactions.v1" ||
-      event.key === "organiza.fixed-templates.v1"
+      event.key === "organiza.fixed-templates.v1" ||
+      event.key === creditLedgerStorageKey ||
+      event.key === reportingBasisStorageKey ||
+      event.key?.endsWith(`:${creditLedgerStorageKey}`) ||
+      event.key?.endsWith(`:${reportingBasisStorageKey}`)
     ) {
       refreshData();
     }

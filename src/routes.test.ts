@@ -9,6 +9,7 @@ describe("routeFromHash", () => {
 
   it("resolves known pages and reports unknown destinations", () => {
     expect(routeFromHash("#transactions")).toBe("transactions");
+    expect(routeFromHash("#credit-cards")).toBe("credit-cards");
     expect(routeFromHash("#missing")).toBe("not-found");
   });
 });
@@ -16,6 +17,7 @@ describe("routeFromHash", () => {
 describe("navigationRouteFor", () => {
   it("keeps the mobile More tab selected on secondary pages", () => {
     expect(navigationRouteFor("bills")).toBe("more");
+    expect(navigationRouteFor("credit-cards")).toBe("more");
     expect(navigationRouteFor("more")).toBe("more");
     expect(navigationRouteFor("home")).toBe("home");
     expect(navigationRouteFor("not-found")).toBeNull();

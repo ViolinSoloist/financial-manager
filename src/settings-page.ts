@@ -1,9 +1,10 @@
+import { isCreditCategoryInUse } from "./domain/credit-cards";
 import {
   isCustomTransactionCategoryList,
   setCustomTransactionCategories,
 } from "./domain/categories";
 import type { CustomTransactionCategory } from "./domain/categories";
-import type { TransactionDirection } from "./domain/model";
+import type { ReportingBasis, TransactionDirection } from "./domain/model";
 import {
   financialDataChangedEvent,
   notifyFinancialDataChanged,
@@ -16,8 +17,15 @@ import {
 } from "./storage/category-repository";
 import { loadFixedTemplates } from "./storage/fixed-template-repository";
 import { loadTransactionState } from "./storage/transaction-repository";
+import { loadCreditLedger } from "./storage/credit-ledger-repository";
 import type { KeyValueStorage } from "./storage/transaction-repository";
 import type { RemovableKeyValueStorage } from "./storage/user-scoped-storage";
+import {
+  isReportingBasis,
+  loadReportingBasis,
+  reportingBasisStorageKey,
+  saveReportingBasis,
+} from "./storage/reporting-basis-repository";
 
 export type ThemePreference = "light" | "dark" | "system";
 
@@ -75,6 +83,7 @@ function categoryIsInUse(
   categoryId: string,
   storage: KeyValueStorage,
 ): boolean {
+  const creditLedger = loadCreditLedger(storage);
   return (
     loadTransactionState(storage).entries.some(
       (entry) => entry.categoryId === categoryId,
@@ -82,7 +91,8 @@ function categoryIsInUse(
     loadFixedTemplates(storage).some(
       (template) => template.categoryId === categoryId,
     ) ||
-    loadBudgets(storage).some((budget) => budget.categoryId === categoryId)
+    loadBudgets(storage).some((budget) => budget.categoryId === categoryId) ||
+    isCreditCategoryInUse(categoryId, creditLedger)
   );
 }
 
@@ -94,6 +104,10 @@ export function initializeSettingsPage(
     requiredElement<HTMLSelectElement>("#theme-preference");
   const themeError =
     requiredElement<HTMLElement>("#theme-preference-error");
+  const reportingBasisSelect =
+    requiredElement<HTMLSelectElement>("#reporting-basis");
+  const reportingBasisError =
+    requiredElement<HTMLElement>("#reporting-basis-error");
   const form =
     requiredElement<HTMLFormElement>("#custom-category-form");
   const directionSelect =
@@ -151,6 +165,52 @@ export function initializeSettingsPage(
       applyTheme(themePreference, systemTheme.matches);
     }
   });
+
+  let reportingBasis: ReportingBasis = "cash";
+
+  function refreshReportingBasis(): void {
+    try {
+      reportingBasis = loadReportingBasis(storage);
+      reportingBasisSelect.value = reportingBasis;
+      reportingBasisSelect.disabled = false;
+      reportingBasisError.hidden = true;
+      reportingBasisError.textContent = "";
+    } catch (cause) {
+      reportingBasisSelect.disabled = true;
+      reportingBasisError.textContent =
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível carregar a base dos relatórios.";
+      reportingBasisError.hidden = false;
+    }
+  }
+
+  reportingBasisSelect.addEventListener("change", () => {
+    const selected = reportingBasisSelect.value;
+    if (!isReportingBasis(selected)) {
+      reportingBasisError.textContent =
+        "A base de relatórios selecionada não é válida.";
+      reportingBasisError.hidden = false;
+      reportingBasisSelect.value = reportingBasis;
+      return;
+    }
+    try {
+      saveReportingBasis(selected, storage);
+      reportingBasis = selected;
+      reportingBasisError.hidden = true;
+      reportingBasisError.textContent = "";
+      notifyFinancialDataChanged();
+    } catch (cause) {
+      reportingBasisSelect.value = reportingBasis;
+      reportingBasisError.textContent =
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível salvar a base dos relatórios.";
+      reportingBasisError.hidden = false;
+    }
+  });
+
+  refreshReportingBasis();
 
   let categories: CustomTransactionCategory[] = [];
   let editingId: string | null = null;
@@ -242,7 +302,7 @@ export function initializeSettingsPage(
           try {
             if (categoryIsInUse(category.id, storage)) {
               showCategoryError(
-                `“${category.label}” ainda é usada em lançamentos, compromissos ou orçamentos. Altere esses registros antes de remover a categoria.`,
+                `“${category.label}” ainda é usada em lançamentos, compromissos, orçamentos ou compras no cartão. Altere esses registros antes de remover a categoria.`,
               );
               return;
             }
@@ -372,6 +432,15 @@ export function initializeSettingsPage(
   });
 
   window.addEventListener(financialDataChangedEvent, refreshCategories);
+  window.addEventListener(financialDataChangedEvent, refreshReportingBasis);
+  window.addEventListener("storage", (event) => {
+    if (
+      event.key === reportingBasisStorageKey ||
+      event.key?.endsWith(`:${reportingBasisStorageKey}`)
+    ) {
+      refreshReportingBasis();
+    }
+  });
   refreshCategories();
   updateCategoryControls();
 }

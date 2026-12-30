@@ -1,0 +1,223 @@
+.credit-page-note {
+  margin: 0 0 18px;
+  padding: 13px 16px;
+  border: 1px solid var(--border-default);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text-secondary);
+}
+
+.credit-panel {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: 22px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.credit-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.credit-panel-heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.credit-panel-heading > p {
+  max-width: 420px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+}
+
+.credit-section-note {
+  margin: -7px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+}
+
+.credit-form-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.credit-form-fields input,
+.credit-form-fields select {
+  width: 100%;
+}
+
+.credit-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.credit-card-list,
+.credit-invoice-list,
+.credit-purchase-list {
+  display: grid;
+  gap: 10px;
+}
+
+.credit-card-item,
+.credit-invoice-item,
+.credit-purchase-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+}
+
+.credit-card-copy,
+.credit-invoice-copy,
+.credit-purchase-copy {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.credit-card-copy h3,
+.credit-invoice-copy h3,
+.credit-purchase-copy h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-base);
+}
+
+.credit-card-copy p,
+.credit-invoice-copy p,
+.credit-purchase-copy p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+}
+
+.credit-card-copy small,
+.credit-invoice-copy small,
+.credit-purchase-copy small {
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.credit-card-status,
+.credit-invoice-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--color-income-bg);
+  color: var(--color-income);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.credit-card-status.is-archived {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.credit-invoice-status {
+  background: var(--color-pending-bg);
+  color: var(--color-pending);
+}
+
+.credit-invoice-status.is-paid {
+  background: var(--color-income-bg);
+  color: var(--color-income);
+}
+
+.credit-card-actions,
+.credit-invoice-actions,
+.credit-purchase-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.credit-card-actions .entry-action,
+.credit-invoice-actions .entry-action,
+.credit-invoice-actions .add-transaction,
+.credit-purchase-actions .entry-action {
+  min-height: 40px;
+}
+
+.credit-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.credit-empty[hidden] {
+  display: none;
+}
+
+.credit-form-fields:disabled {
+  opacity: 0.68;
+}
+
+@media (max-width: 920px) {
+  .credit-form-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .credit-panel {
+    gap: 15px;
+    padding: 17px;
+  }
+
+  .credit-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .credit-form-actions {
+    align-items: stretch;
+  }
+
+  .credit-card-item,
+  .credit-invoice-item,
+  .credit-purchase-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 13px;
+  }
+
+  .credit-card-actions,
+  .credit-invoice-actions,
+  .credit-purchase-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .credit-panel-heading {
+    flex-direction: column;
+    gap: 7px;
+  }
+}

@@ -8,6 +8,8 @@ import type {
   RemoteSyncSnapshot,
 } from "../firebase-sync-store";
 import {
+  applySyncConflictChoice,
+  isCreditLedgerConflictGroup,
   mergeSyncRecords,
   readSyncRecordsSafely,
   syncRecordMapsEqual,
@@ -124,13 +126,64 @@ function isSyncConflict(value: unknown): value is SyncConflict {
     typeof value.key !== "string" ||
     typeof value.id !== "string" ||
     typeof value.kind !== "string" ||
+    (value.group !== undefined &&
+      !isCreditLedgerConflictGroup(value.group)) ||
     !isOptionalSyncRecord(value.base) ||
     !isOptionalSyncRecord(value.local) ||
     !isOptionalSyncRecord(value.remote)
   ) {
     return false;
   }
-  return [value.base, value.local, value.remote].every(
+  const records = [value.base, value.local, value.remote];
+  if (
+    isCreditLedgerConflictGroup(value.group) &&
+    (![
+      "credit-card",
+      "credit-purchase",
+      "credit-installment",
+      "invoice-payment",
+    ].includes(value.kind) ||
+      !records.some((record) => record !== null) ||
+      records.some(
+        (record) =>
+          record !== null &&
+          ![
+            "credit-card",
+            "credit-purchase",
+            "credit-installment",
+            "invoice-payment",
+          ].includes(record.kind),
+      ))
+  ) {
+    return false;
+  }
+  if (isCreditLedgerConflictGroup(value.group)) {
+    const encodedCardId = value.group.slice("credit-ledger:".length);
+    if (
+      records.some((record) => {
+        if (record === null) {
+          return false;
+        }
+        let cardId: string;
+        switch (record.kind) {
+          case "credit-card":
+            cardId = record.value.id;
+            break;
+          case "credit-purchase":
+          case "credit-installment":
+          case "invoice-payment":
+            cardId = record.value.cardId;
+            break;
+          default:
+            return true;
+        }
+        return encodeURIComponent(cardId) !== encodedCardId;
+      })
+    ) {
+      return false;
+    }
+  }
+  return records.every(
     (record) =>
       record === null ||
       (record.key === value.key &&
@@ -258,12 +311,23 @@ export class FirebaseFinancialSync {
     if (!conflict) {
       return;
     }
-    const selected = choice === "local" ? conflict.local : conflict.remote;
     const currentLocal = readSyncRecordsSafely(this.options.storage);
-    const nextLocal = new Map(currentLocal);
-    const nextRemote = new Map(this.currentRemote);
-    updateMap(nextLocal, key, selected);
-    updateMap(nextRemote, key, selected);
+    const relatedConflicts =
+      conflict.group
+        ? this.conflicts.filter((item) => item.group === conflict.group)
+        : [conflict];
+    const nextLocal = applySyncConflictChoice(
+      currentLocal,
+      this.conflicts,
+      key,
+      choice,
+    );
+    const nextRemote = applySyncConflictChoice(
+      this.currentRemote,
+      this.conflicts,
+      key,
+      choice,
+    );
 
     if (!syncRecordMapsEqual(nextRemote, this.currentRemote)) {
       await writeRemoteRecords(
@@ -276,8 +340,17 @@ export class FirebaseFinancialSync {
 
     writeSyncRecords(nextLocal, this.options.storage);
     this.currentRemote = nextRemote;
-    updateMap(this.baseline, key, selected);
-    this.conflicts = this.conflicts.filter((item) => item.key !== key);
+    for (const related of relatedConflicts) {
+      updateMap(
+        this.baseline,
+        related.key,
+        choice === "local" ? related.local : related.remote,
+      );
+    }
+    const resolvedKeys = new Set(relatedConflicts.map((item) => item.key));
+    this.conflicts = this.conflicts.filter(
+      (item) => !resolvedKeys.has(item.key),
+    );
     writeRecordSet(this.options.storage, baselineStorageKey, this.baseline);
     this.hasBaseline = true;
     writeConflicts(this.options.storage, this.conflicts);
@@ -430,9 +503,12 @@ export class FirebaseFinancialSync {
 
   private setStableStatus(): void {
     if (this.conflicts.length > 0) {
+      const reviewCount = new Set(
+        this.conflicts.map((conflict) => conflict.group ?? conflict.key),
+      ).size;
       this.options.onStatus({
         indicator: "conflicts",
-        message: `${this.conflicts.length} alteração(ões) precisam de revisão antes de escolher qual versão manter.`,
+        message: `${reviewCount} conflito(s) precisam de revisão antes de escolher qual versão manter.`,
       });
       return;
     }

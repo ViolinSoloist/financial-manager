@@ -86,6 +86,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-3.5-6 3.5zM9 8h6m-6 4h6"/></svg>
           <span>Mensalidades</span>
         </a>
+        <a class="nav-link" href="#credit-cards" data-route="credit-cards">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 10h16m-12 5h3"/></svg>
+          <span>Cartões</span>
+        </a>
         <a class="nav-link" href="#assets" data-route="assets">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8m5 12V4m5 16v-9m5 9V6"/></svg>
           <span>Investimentos</span>
@@ -161,7 +165,7 @@
           <div class="metric-grid" aria-label="Indicadores financeiros">
             <button class="metric-card period-toggle-card" type="button" data-period-toggle data-metric="income">
               <span class="period-card-body">
-                <span class="metric-top"><span data-period-heading>Entradas realizadas</span></span>
+                <span class="metric-top"><span data-period-heading>Entradas recebidas</span></span>
                 <strong class="money" data-period-value>—</strong>
                 <small data-period-range></small>
                 <small class="period-hint">
@@ -182,7 +186,7 @@
             </button>
             <button class="metric-card period-toggle-card" type="button" data-period-toggle data-metric="expenses">
               <span class="period-card-body">
-                <span class="metric-top"><span data-period-heading>Despesas realizadas</span></span>
+                <span class="metric-top"><span data-period-heading>Despesas pagas</span></span>
                 <strong class="money" data-period-value>—</strong>
                 <small data-period-range></small>
                 <small class="period-hint">
@@ -238,24 +242,24 @@
             </header>
             <div class="chart-legend">
               <span><i class="legend-dot legend-income"></i>Entradas</span>
-              <span><i class="legend-dot legend-expense"></i>Despesas realizadas</span>
+              <span><i class="legend-dot legend-expense"></i><span id="dashboard-flow-expense-label">Despesas pagas</span></span>
             </div>
             <div class="flow-chart-scroll">
               <svg class="flow-chart" id="dashboard-flow-chart" viewBox="0 0 1000 300" role="img" aria-label="Entradas e despesas realizadas nos últimos sete dias"></svg>
               <p class="chart-empty" id="dashboard-flow-empty" hidden>Sem transações na última semana</p>
             </div>
-            <p class="chart-caption">Valores realizados por dia; valores em aberto ficam em Mensalidades.</p>
+            <p class="chart-caption" id="dashboard-flow-caption">Valores pagos por dia.</p>
           </article>
 
           <article class="surface-card spending-card">
             <header class="section-heading">
               <div><p class="eyebrow" id="dashboard-spending-range">Mês atual</p><h2>Para onde foi o dinheiro</h2></div>
-              <span class="chart-period">Realizado</span>
+              <span class="chart-period" id="dashboard-spending-basis">Caixa</span>
             </header>
             <div class="spending-content">
               <div class="donut-wrap" id="dashboard-donut-wrap">
                 <div class="donut-chart" id="dashboard-donut" role="img" aria-label="Distribuição dos gastos por categoria">
-                  <span class="donut-total-label">Total realizado</span>
+                  <span class="donut-total-label" id="dashboard-donut-total-label">Total pago</span>
                   <strong class="donut-total-value" id="dashboard-donut-total">R$ 0,00</strong>
                 </div>
                 <p class="chart-empty" id="dashboard-donut-empty" hidden>Sem gastos realizados neste mês.</p>
@@ -296,6 +300,7 @@
             <p class="ledger-result-count" id="transaction-result-count" role="status" aria-live="polite"></p>
             <p class="transaction-feedback" id="transaction-feedback" role="status" aria-live="polite" hidden></p>
             <p class="transaction-storage-error" id="transaction-storage-error" role="alert" hidden></p>
+            <p class="transaction-storage-error" id="transaction-reporting-error" role="alert" hidden></p>
             <article class="transaction-empty surface-card" id="transaction-empty" hidden>
               <p class="eyebrow">Seu controle começa aqui</p>
               <h2>Ainda não há lançamentos.</h2>
@@ -366,13 +371,13 @@
           <p class="transaction-storage-error" id="analytics-data-error" role="alert" hidden></p>
           <section class="analytics-summary-grid" aria-label="Resumo deste mês">
             <article class="analytics-kpi income-kpi"><span>Entradas recebidas</span><strong id="analytics-income-total">R$ 0,00</strong><small id="analytics-income-period">Mês atual</small></article>
-            <article class="analytics-kpi expense-kpi"><span>Despesas pagas</span><strong id="analytics-expense-total">R$ 0,00</strong><small id="analytics-expense-period">Mês atual</small></article>
-            <article class="analytics-kpi"><span>Fluxo líquido realizado</span><strong id="analytics-net-total">R$ 0,00</strong><small>Entradas menos despesas pagas</small></article>
+            <article class="analytics-kpi expense-kpi"><span id="analytics-expense-heading">Despesas pagas</span><strong id="analytics-expense-total">R$ 0,00</strong><small id="analytics-expense-period">Mês atual</small></article>
+            <article class="analytics-kpi"><span id="analytics-net-heading">Fluxo líquido</span><strong id="analytics-net-total">R$ 0,00</strong><small id="analytics-net-description">Entradas menos despesas pagas</small></article>
           </section>
 
           <section class="surface-card analytics-trend-card">
             <header class="section-heading analytics-section-heading">
-              <div><p class="eyebrow">Histórico de movimentações</p><h2 id="analytics-trend-title">Entradas e despesas realizadas</h2><p class="section-subtitle" id="analytics-trend-caption">Somente lançamentos realizados.</p></div>
+              <div><p class="eyebrow">Histórico de movimentações</p><h2 id="analytics-trend-title">Entradas e despesas</h2><p class="section-subtitle" id="analytics-trend-caption">Base: Caixa.</p><span class="analytics-basis-label" id="analytics-basis-label">Caixa</span></div>
               <div class="analytics-range-toggle" role="group" aria-label="Período do histórico">
                 <button type="button" data-analytics-months="7" aria-pressed="false">Última semana</button>
                 <button type="button" data-analytics-months="30" aria-pressed="false">Último mês</button>
@@ -404,7 +409,7 @@
               <div class="analytics-donut-content" id="analytics-category-content" hidden>
                 <div class="analytics-donut-wrap">
                   <div class="analytics-donut-chart" id="analytics-category-donut" role="img" aria-label="Distribuição das despesas por categoria">
-                    <span class="analytics-donut-total-label">Total pago</span>
+                    <span class="analytics-donut-total-label" id="analytics-category-total-label">Total pago</span>
                     <strong class="analytics-donut-total-value" id="analytics-category-donut-total">R$ 0,00</strong>
                   </div>
                 </div>
@@ -486,7 +491,7 @@
           </div>
           <section class="budget-summary-grid" aria-label="Resumo dos orçamentos do mês">
             <article class="budget-summary-card"><span>Limites cadastrados</span><strong id="budget-total-limit">R$ 0,00</strong><small>Soma das categorias com orçamento</small></article>
-            <article class="budget-summary-card expense-summary"><span>Gastos realizados</span><strong id="budget-total-spent">R$ 0,00</strong><small>Somente despesas já pagas</small></article>
+            <article class="budget-summary-card expense-summary"><span id="budget-spent-heading">Gastos realizados</span><strong id="budget-total-spent">R$ 0,00</strong><small id="budget-spent-note">Somente despesas já pagas</small></article>
           </section>
           <div class="budget-content-grid">
             <section class="surface-card budget-list-card" aria-labelledby="budget-list-title">
@@ -734,6 +739,109 @@
         </div>
       </section>
 
+      <section class="app-page credit-cards-page" id="credit-cards" data-page="credit-cards" data-title="Cartões de crédito" hidden>
+        <div class="page-wrap">
+          <header class="page-intro">
+            <div>
+              <p class="eyebrow">Crédito e faturas</p>
+              <h1>Cartões de crédito</h1>
+              <p class="intro-copy">Registre compras parceladas e acompanhe cada fatura até o pagamento integral.</p>
+            </div>
+          </header>
+          <p class="credit-page-note">Compras no cartão não reduzem o saldo disponível. O saldo é afetado apenas quando uma fatura é paga.</p>
+          <p class="transaction-storage-error" id="credit-data-error" role="alert" hidden></p>
+          <p class="transaction-feedback" id="credit-data-feedback" role="status" aria-live="polite" hidden></p>
+
+          <section class="credit-panel" aria-labelledby="credit-cards-heading">
+            <header class="credit-panel-heading">
+              <div><p class="eyebrow">Meios de pagamento</p><h2 id="credit-cards-heading">Cartões cadastrados</h2></div>
+            </header>
+            <form id="credit-card-form">
+              <fieldset class="credit-form-fields" id="credit-card-fields">
+                <label class="transaction-form-field" for="credit-card-name">
+                  <span>Nome do cartão</span>
+                  <input id="credit-card-name" name="name" type="text" maxlength="80" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="credit-card-closing-day">
+                  <span>Dia de fechamento</span>
+                  <input id="credit-card-closing-day" name="closingDay" type="number" min="1" max="31" step="1" value="1" required />
+                </label>
+                <label class="transaction-form-field" for="credit-card-due-day">
+                  <span>Dia de vencimento</span>
+                  <input id="credit-card-due-day" name="dueDay" type="number" min="1" max="31" step="1" value="1" required />
+                </label>
+                <label class="transaction-form-field" for="credit-card-limit">
+                  <span>Limite (opcional)</span>
+                  <input id="credit-card-limit" name="limit" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" />
+                </label>
+                <div class="credit-form-actions">
+                  <button class="add-transaction" type="submit" id="credit-card-submit">Adicionar cartão</button>
+                  <button class="dialog-cancel" type="button" id="credit-card-cancel" hidden>Cancelar edição</button>
+                </div>
+              </fieldset>
+            </form>
+            <p class="credit-section-note">Se o dia não existir em um mês mais curto, o fechamento ou vencimento ocorre no último dia daquele mês.</p>
+            <div class="credit-card-list" id="credit-card-list" aria-live="polite"></div>
+            <p class="credit-empty" id="credit-card-empty">Nenhum cartão cadastrado.</p>
+          </section>
+
+          <section class="credit-panel" aria-labelledby="credit-purchase-heading">
+            <header class="credit-panel-heading">
+              <div><p class="eyebrow">Novos gastos</p><h2 id="credit-purchase-heading">Registrar compra</h2></div>
+            </header>
+            <form id="credit-purchase-form">
+              <fieldset class="credit-form-fields" id="credit-purchase-fields">
+                <label class="transaction-form-field" for="credit-purchase-card">
+                  <span>Cartão ativo</span>
+                  <select id="credit-purchase-card" name="cardId" required></select>
+                </label>
+                <label class="transaction-form-field" for="credit-purchase-description">
+                  <span>Descrição</span>
+                  <input id="credit-purchase-description" name="description" type="text" maxlength="120" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="credit-purchase-amount">
+                  <span>Valor total</span>
+                  <input id="credit-purchase-amount" name="amount" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" required />
+                </label>
+                <label class="transaction-form-field" for="credit-purchase-category">
+                  <span>Categoria</span>
+                  <select id="credit-purchase-category" name="categoryId" required></select>
+                </label>
+                <label class="transaction-form-field" for="credit-purchase-date">
+                  <span>Data da compra</span>
+                  <input id="credit-purchase-date" name="purchaseDate" type="date" required />
+                </label>
+                <label class="transaction-form-field" for="credit-purchase-installments">
+                  <span>Parcelas</span>
+                  <input id="credit-purchase-installments" name="installmentCount" type="number" min="1" step="1" value="1" required />
+                </label>
+                <div class="credit-form-actions">
+                  <button class="add-transaction" type="submit" id="credit-purchase-submit">Registrar compra</button>
+                </div>
+              </fieldset>
+            </form>
+            <p class="credit-section-note">Compras feitas até o dia de fechamento entram nessa fatura; as posteriores entram na próxima. Alterar o fechamento afeta apenas novas compras.</p>
+          </section>
+
+          <section class="credit-panel" aria-labelledby="credit-invoices-heading">
+            <header class="credit-panel-heading">
+              <div><p class="eyebrow">Fechamento mensal</p><h2 id="credit-invoices-heading">Faturas</h2></div>
+              <p>O pagamento é integral. Desfazer o pagamento retorna a fatura para pendente.</p>
+            </header>
+            <div class="credit-invoice-list" id="credit-invoice-list" aria-live="polite"></div>
+            <p class="credit-empty" id="credit-invoice-empty">As faturas aparecerão após registrar uma compra.</p>
+          </section>
+
+          <section class="credit-panel" aria-labelledby="credit-purchases-heading">
+            <header class="credit-panel-heading">
+              <div><p class="eyebrow">Histórico</p><h2 id="credit-purchases-heading">Compras parceladas</h2></div>
+            </header>
+            <div class="credit-purchase-list" id="credit-purchase-list" aria-live="polite"></div>
+            <p class="credit-empty" id="credit-purchase-empty">Nenhuma compra registrada.</p>
+          </section>
+        </div>
+      </section>
+
       <section class="app-page assets-page" id="assets" data-page="assets" data-title="Investimentos" hidden>
         <div class="page-wrap">
           <header class="page-intro">
@@ -851,6 +959,22 @@
             <p class="transaction-storage-error" id="theme-preference-error" role="alert" hidden></p>
           </section>
 
+          <section class="settings-panel" aria-labelledby="reporting-basis-heading">
+            <div class="settings-panel-heading">
+              <div><p class="eyebrow">Relatórios</p><h2 id="reporting-basis-heading">Base dos relatórios</h2></div>
+              <p>Esta preferência é sincronizada com sua conta e mantém os mesmos totais em todos os dispositivos.</p>
+            </div>
+            <label class="settings-field" for="reporting-basis">
+              <span>Como contabilizar compras no cartão</span>
+              <select id="reporting-basis">
+                <option value="cash">Caixa</option>
+                <option value="accrual">Competência</option>
+              </select>
+            </label>
+            <p class="settings-help">Em Caixa, as parcelas entram nas despesas quando a fatura é paga, pela data do pagamento e distribuídas por categoria. Em Competência, cada parcela entra no mês da fatura; o pagamento não é contado novamente. Gráficos diários em Competência omitem parcelas sem data de calendário. Alternar a base só recalcula os totais históricos: nenhum dado é alterado ou apagado.</p>
+            <p class="transaction-storage-error" id="reporting-basis-error" role="alert" hidden></p>
+          </section>
+
           <section class="settings-panel" aria-labelledby="custom-categories-heading">
             <div class="settings-panel-heading">
               <div><p class="eyebrow">Organização</p><h2 id="custom-categories-heading">Categorias personalizadas</h2></div>
@@ -922,6 +1046,7 @@
           <nav class="more-links" aria-label="Outras áreas">
             <a class="more-link-card" href="#budgets" data-route="budgets"><strong>Orçamentos</strong><span>Limites por categoria</span></a>
             <a class="more-link-card" href="#bills" data-route="bills"><strong>Mensalidades</strong><span>Contas, assinaturas e recorrentes</span></a>
+            <a class="more-link-card" href="#credit-cards" data-route="credit-cards"><strong>Cartões de crédito</strong><span>Compras parceladas e faturas</span></a>
           <a class="more-link-card" href="#assets" data-route="assets"><strong>Investimentos</strong><span>Reserva e patrimônio protegido</span></a>
             <a class="more-link-card" href="#settings" data-route="settings"><strong>Configurações</strong><span>Preferências pessoais</span></a>
           </nav>

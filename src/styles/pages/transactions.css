@@ -117,6 +117,12 @@ input:disabled {
   font-size: var(--text-caption);
 }
 
+.transaction-reporting-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
 .intro-controls .transaction-action-button {
   min-width: 215px;
   min-height: 74px;
@@ -289,6 +295,22 @@ input:disabled {
   background: var(--bg-surface);
 }
 
+.ledger-entry.is-credit-projection {
+  border-left: 3px solid var(--accent-primary);
+}
+
+.ledger-credit-month-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+  font-weight: 650;
+}
+
 .ledger-entry-content {
   min-width: 0;
   display: grid;
@@ -386,6 +408,13 @@ input:disabled {
   color: var(--text-secondary);
   font-size: var(--text-caption);
   cursor: pointer;
+}
+
+.card-projection-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .entry-action:hover {

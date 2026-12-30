@@ -28,6 +28,14 @@
   font-size: var(--text-caption);
 }
 
+.settings-help {
+  max-width: 76ch;
+  margin: -10px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+}
+
 .settings-field {
   display: grid;
   gap: 6px;
