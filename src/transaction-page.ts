@@ -385,6 +385,36 @@ export function initializeTransactionPage(
   const summaryValues = document.createElement("div");
   summaryValues.className = "ledger-summary-values";
 
+  const summaryToggle = document.createElement("button");
+  summaryToggle.type = "button";
+  summaryToggle.className = "ledger-summary-mobile-toggle";
+  summaryToggle.setAttribute("aria-expanded", "false");
+  summaryToggle.setAttribute("aria-controls", "ledger-month-summary");
+  const summaryToggleLabel = document.createElement("span");
+  summaryToggleLabel.textContent = "Resumo do mês";
+  const summaryToggleChevron = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "svg",
+  );
+  summaryToggleChevron.setAttribute("viewBox", "0 0 24 24");
+  summaryToggleChevron.setAttribute("aria-hidden", "true");
+  const summaryToggleChevronPath = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "path",
+  );
+  summaryToggleChevronPath.setAttribute("d", "m6 9 6 6 6-6");
+  summaryToggleChevron.append(summaryToggleChevronPath);
+  summaryToggle.append(summaryToggleLabel, summaryToggleChevron);
+
+  const summaryContent = document.createElement("div");
+  summaryContent.className = "ledger-summary-collapse";
+  summaryContent.id = "ledger-month-summary";
+  summaryContent.setAttribute("aria-hidden", "true");
+  const summaryContentInner = document.createElement("div");
+  summaryContentInner.className = "ledger-summary-collapse-inner";
+  summaryContentInner.append(summaryHeader, summaryValues);
+  summaryContent.append(summaryContentInner);
+
   const makeSummaryRow = (
     labelText: string,
     modifier: string,
@@ -411,9 +441,12 @@ export function initializeTransactionPage(
   const filterDivider = document.createElement("div");
   filterDivider.className = "ledger-summary-divider";
   filterDivider.setAttribute("aria-hidden", "true");
+  const jumpDivider = document.createElement("div");
+  jumpDivider.className = "ledger-summary-divider ledger-summary-jump-divider";
+  jumpDivider.setAttribute("aria-hidden", "true");
 
   const filterSection = document.createElement("div");
-  filterSection.className = "ledger-summary-section";
+  filterSection.className = "ledger-summary-section ledger-filter-section";
   const filterLabel = document.createElement("span");
   filterLabel.className = "ledger-summary-label";
   filterLabel.textContent = "Filtrar lista";
@@ -475,12 +508,8 @@ export function initializeTransactionPage(
     sortToggleLabel,
   );
 
-  const jumpDivider = document.createElement("div");
-  jumpDivider.className = "ledger-summary-divider";
-  jumpDivider.setAttribute("aria-hidden", "true");
-
   const jumpSection = document.createElement("div");
-  jumpSection.className = "ledger-summary-section";
+  jumpSection.className = "ledger-summary-section ledger-jump-section";
   const jumpLabel = document.createElement("label");
   jumpLabel.className = "ledger-summary-label";
   jumpLabel.htmlFor = "ledger-jump-day";
@@ -491,13 +520,38 @@ export function initializeTransactionPage(
   jumpSection.append(jumpLabel, jumpDaySelect);
 
   summaryPanel.append(
-    summaryHeader,
-    summaryValues,
+    summaryContent,
     filterDivider,
     filterSection,
     jumpDivider,
     jumpSection,
+    summaryToggle,
   );
+
+  const mobileSummaryQuery = window.matchMedia("(max-width: 767px)");
+  let summaryExpanded = false;
+  const syncSummaryDisclosure = (): void => {
+    const mobile = mobileSummaryQuery.matches;
+    summaryToggle.hidden = !mobile;
+    summaryToggle.setAttribute(
+      "aria-expanded",
+      String(mobile && summaryExpanded),
+    );
+    summaryContent.dataset.expanded = String(!mobile || summaryExpanded);
+    summaryContent.setAttribute(
+      "aria-hidden",
+      String(mobile && !summaryExpanded),
+    );
+  };
+  summaryToggle.addEventListener("click", () => {
+    summaryExpanded = !summaryExpanded;
+    syncSummaryDisclosure();
+  });
+  mobileSummaryQuery.addEventListener("change", () => {
+    summaryExpanded = false;
+    syncSummaryDisclosure();
+  });
+  syncSummaryDisclosure();
 
   emptyState.before(ledgerWorkspace);
   ledgerMain.append(emptyState, listStage);

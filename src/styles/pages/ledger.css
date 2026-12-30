@@ -628,6 +628,19 @@
   background: var(--bg-surface);
 }
 
+.ledger-summary-mobile-toggle {
+  display: none;
+}
+
+.ledger-summary-collapse {
+  display: contents;
+}
+
+.ledger-summary-collapse-inner {
+  display: grid;
+  gap: 12px;
+}
+
 .ledger-summary-header .eyebrow {
   margin-bottom: 2px;
 }
@@ -1097,9 +1110,103 @@
     gap: 10px;
   }
 
+  .ledger-summary-mobile-toggle {
+    min-width: 0;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    order: 4;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ledger-summary-mobile-toggle[hidden] {
+    display: none;
+  }
+
+  .ledger-summary-mobile-toggle svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 220ms ease;
+  }
+
+  .ledger-summary-mobile-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  .ledger-summary-collapse {
+    min-width: 0;
+    display: grid;
+    grid-template-rows: 0fr;
+    order: 5;
+    overflow: hidden;
+    opacity: 0;
+    transition:
+      grid-template-rows 240ms ease,
+      opacity 180ms ease;
+  }
+
+  .ledger-summary-collapse[data-expanded="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .ledger-summary-collapse-inner {
+    min-height: 0;
+    display: grid;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .ledger-summary-divider {
+    order: 3;
+  }
+
+  .ledger-summary-section {
+    gap: 8px;
+  }
+
+  .ledger-summary-section.ledger-filter-section {
+    order: 1;
+  }
+
+  .ledger-summary-section.ledger-jump-section {
+    order: 2;
+  }
+
+  .ledger-summary-jump-divider {
+    display: none;
+  }
+
+  .ledger-summary-header .eyebrow {
+    display: none;
+  }
+
   .ledger-summary-values {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 12px;
+  }
+
+  .ledger-filter-button {
+    min-height: 44px;
+  }
+
+  .ledger-sort-toggle {
+    min-height: 44px;
   }
 
   .ledger-summary-row {
@@ -1125,7 +1232,9 @@
 @media (prefers-reduced-motion: reduce) {
   .ledger-summary-indicator,
   .ledger-day-pill,
-  .ledger-entry {
+  .ledger-entry,
+  .ledger-summary-mobile-toggle svg,
+  .ledger-summary-collapse {
     transition: none;
   }
 }
