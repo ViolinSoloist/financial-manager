@@ -223,20 +223,29 @@
 @media (max-width: 639px) {
   .analytics-range-toggle {
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .analytics-range-toggle button {
     min-width: 0;
     padding-inline: 6px;
     font-size: 0.8125rem;
+    white-space: normal;
+    text-align: center;
   }
 
   .analytics-series-toggle {
     width: 100%;
+    max-width: 100%;
   }
 
   .analytics-series-toggle button {
     flex: 1 1 50%;
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: normal;
+    text-align: center;
   }
 }
 
@@ -695,21 +704,28 @@
   .analytics-trend-card,
   .analytics-detail-card,
   .analytics-insights-card {
+    min-width: 0;
+    max-width: 100%;
     padding: 14px;
   }
 
   .analytics-section-heading {
+    min-width: 0;
     flex-direction: column;
     align-items: stretch;
   }
 
   .analytics-trend-card .analytics-section-heading {
+    min-width: 0;
+    max-width: 100%;
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto auto;
     row-gap: 10px;
   }
 
   .analytics-trend-card .analytics-section-heading > div:first-child {
+    min-width: 0;
+    max-width: 100%;
     grid-column: 1;
     grid-row: 1;
   }
@@ -717,27 +733,38 @@
   .analytics-trend-card .analytics-range-toggle {
     grid-column: 1;
     grid-row: 2;
+    max-width: 100%;
     justify-self: start;
   }
 
   .analytics-trend-card .analytics-series-toggle {
     grid-column: 1;
     grid-row: 3;
+    max-width: 100%;
     justify-self: start;
   }
 
   .analytics-trend-card .analytics-chart-legend {
     grid-column: 1;
     grid-row: 4;
+    max-width: 100%;
     justify-content: flex-start;
   }
 
   .analytics-range-toggle {
+    min-width: 0;
     align-self: flex-start;
   }
 
   .analytics-month-chart {
     width: 760px;
+  }
+
+  .analytics-trend-card h2,
+  .analytics-trend-card .section-subtitle,
+  .analytics-trend-card .eyebrow {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }
 
