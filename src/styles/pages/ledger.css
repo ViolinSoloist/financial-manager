@@ -1599,6 +1599,14 @@
     overflow: hidden;
   }
 
+  .ledger-summary-header {
+    text-align: center;
+  }
+
+  .ledger-summary-month {
+    text-align: center;
+  }
+
   .ledger-summary-section {
     gap: 8px;
   }
@@ -1655,12 +1663,17 @@
   .ledger-summary-row {
     flex-direction: column;
     gap: 1px;
+    align-items: center;
+    text-align: center;
   }
 
   .ledger-summary-row.is-balance {
     grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: baseline;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
   }
 
   .ledger-day-separator {

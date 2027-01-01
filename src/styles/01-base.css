@@ -40,7 +40,10 @@ button:not(:disabled):active {
 
 button,
 a,
-input {
+input,
+textarea,
+select {
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -62,5 +65,14 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    min-height: 44px;
+    font-size: max(16px, var(--text-base));
+  }
 }
 

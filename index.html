@@ -946,7 +946,7 @@
           <section class="settings-panel" aria-labelledby="theme-settings-heading">
             <div class="settings-panel-heading">
               <div><p class="eyebrow">Aparência</p><h2 id="theme-settings-heading">Tema</h2></div>
-              <p>Escolha como o Organiza aparece neste dispositivo.</p>
+              <p>Escolha como o site aparece neste dispositivo.</p>
             </div>
             <label class="settings-field" for="theme-preference">
               <span>Preferência de tema</span>
@@ -957,6 +957,15 @@
               </select>
             </label>
             <p class="transaction-storage-error" id="theme-preference-error" role="alert" hidden></p>
+            <label class="settings-field" for="font-size-preference">
+              <span>Tamanho do tipo de letra</span>
+              <select id="font-size-preference">
+                <option value="compact">Compacto</option>
+                <option value="normal">Normal</option>
+                <option value="large">Grande</option>
+              </select>
+            </label>
+            <p class="transaction-storage-error" id="font-size-preference-error" role="alert" hidden></p>
           </section>
 
           <section class="settings-panel" aria-labelledby="reporting-basis-heading">
@@ -1096,7 +1105,6 @@
         </div>
 
         <footer class="dialog-actions profile-dialog-actions">
-          <button class="dialog-cancel" type="button" data-close-profile-dialog>Fechar</button>
           <button class="entry-action remove-action profile-sign-out-btn" type="button" id="profile-dialog-sign-out" hidden>Sair da conta</button>
         </footer>
       </div>

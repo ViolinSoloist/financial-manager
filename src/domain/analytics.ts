@@ -143,17 +143,17 @@ function monthLabel(month: LocalDate, includeYear = false): string {
       : { month: "short", timeZone: "UTC" },
   )
     .format(date)
-    .replace(/\./g, "");
+    .replace(/\./g, "")
+    .replace(/\s+de\s+(\d{4})$/, ", $1");
 }
 
 function monthLongLabel(month: LocalDate): string {
-  return capitalize(
-    new Intl.DateTimeFormat("pt-BR", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(utcDate(month)),
-  );
+  const formatted = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(utcDate(month));
+  return capitalize(formatted.replace(/\s+de\s+(\d{4})$/, ", $1"));
 }
 
 function totalsForRange(

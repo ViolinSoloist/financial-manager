@@ -56,11 +56,12 @@ function formatDate(date: LocalDate): string {
 
 function formatMonth(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("pt-BR", {
+  const formatted = new Intl.DateTimeFormat("pt-BR", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year!, monthNumber! - 1, 1)));
+  return formatted.replace(/\s+de\s+(\d{4})$/, ", $1");
 }
 
 function isValidDate(value: string): boolean {

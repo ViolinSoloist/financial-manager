@@ -28,8 +28,10 @@ import {
 } from "./storage/reporting-basis-repository";
 
 export type ThemePreference = "light" | "dark" | "system";
+export type FontSizePreference = "compact" | "normal" | "large";
 
 export const themePreferenceStorageKey = "organiza.theme.preference.v1";
+export const fontSizePreferenceStorageKey = "organiza.font-size.preference.v1";
 
 function requiredElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -49,6 +51,12 @@ export function resolveThemePreference(
   return preference;
 }
 
+export function isFontSizePreference(
+  value: string,
+): value is FontSizePreference {
+  return value === "compact" || value === "normal" || value === "large";
+}
+
 export function loadCategoryCatalog(
   storage: KeyValueStorage,
 ): CustomTransactionCategory[] {
@@ -62,6 +70,17 @@ function readThemePreference(storage: KeyValueStorage): ThemePreference {
   return saved === "light" || saved === "dark" || saved === "system"
     ? saved
     : "system";
+}
+
+function readFontSizePreference(
+  storage: KeyValueStorage,
+): FontSizePreference {
+  const saved = storage.getItem(fontSizePreferenceStorageKey);
+  return isFontSizePreference(saved ?? "") ? saved as FontSizePreference : "normal";
+}
+
+function applyFontSizePreference(preference: FontSizePreference): void {
+  document.documentElement.dataset.fontSize = preference;
 }
 
 function applyTheme(
@@ -104,6 +123,10 @@ export function initializeSettingsPage(
     requiredElement<HTMLSelectElement>("#theme-preference");
   const themeError =
     requiredElement<HTMLElement>("#theme-preference-error");
+  const fontSizeSelect =
+    requiredElement<HTMLSelectElement>("#font-size-preference");
+  const fontSizeError =
+    requiredElement<HTMLElement>("#font-size-preference-error");
   const reportingBasisSelect =
     requiredElement<HTMLSelectElement>("#reporting-basis");
   const reportingBasisError =
@@ -140,6 +163,38 @@ export function initializeSettingsPage(
   }
   themeSelect.value = themePreference;
   applyTheme(themePreference, systemTheme.matches);
+
+  let fontSizePreference: FontSizePreference = "normal";
+  try {
+    fontSizePreference = readFontSizePreference(themeStorage);
+  } catch (cause) {
+    fontSizeError.textContent =
+      cause instanceof Error
+        ? cause.message
+        : "Não foi possível ler o tamanho do tipo de letra.";
+    fontSizeError.hidden = false;
+  }
+  fontSizeSelect.value = fontSizePreference;
+  applyFontSizePreference(fontSizePreference);
+
+  fontSizeSelect.addEventListener("change", () => {
+    const selected = fontSizeSelect.value;
+    if (!isFontSizePreference(selected)) {
+      throw new Error("O tamanho do tipo de letra selecionado é inválido.");
+    }
+    fontSizePreference = selected;
+    applyFontSizePreference(fontSizePreference);
+    try {
+      themeStorage.setItem(fontSizePreferenceStorageKey, fontSizePreference);
+      fontSizeError.hidden = true;
+    } catch (cause) {
+      fontSizeError.textContent =
+        cause instanceof Error
+          ? cause.message
+          : "O tamanho foi aplicado, mas não pôde ser salvo neste dispositivo.";
+      fontSizeError.hidden = false;
+    }
+  });
 
   themeSelect.addEventListener("change", () => {
     const selected = themeSelect.value;

@@ -155,7 +155,11 @@ function formatMonthLongLabel(monthKey: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${monthKey}-15T12:00:00.000Z`));
-  return capitalize(formatted);
+  return capitalize(formatted.replace(/\s+de\s+(\d{4})$/, ", $1"));
+}
+
+function formatMonthSummaryLabel(periodLabel: string): string {
+  return periodLabel.replace(/\s+de\s+(\d{4})$/, ", $1");
 }
 
 function formatMonthShortLabel(monthKey: string): string {
@@ -166,7 +170,7 @@ function formatMonthShortLabel(monthKey: string): string {
   })
     .format(new Date(`${monthKey}-15T12:00:00.000Z`))
     .replace(/\./g, "")
-    .replace(/\s+de\s+/gi, " ");
+    .replace(/\s+de\s+(\d{4})$/, ", $1");
   return capitalize(formatted);
 }
 
@@ -468,7 +472,7 @@ export function initializeTransactionPage(
     modifier: string,
   ): { row: HTMLDivElement; value: HTMLElement } => {
     const row = document.createElement("div");
-    row.className = `ledger-summary-row ${modifier}`;
+    row.className = `ledger-summary-row ${modifier === "balance" ? "is-balance " : ""}${modifier}`;
     const label = document.createElement("span");
     label.textContent = labelText;
     const value = document.createElement("strong");
@@ -1150,7 +1154,7 @@ export function initializeTransactionPage(
         : "Resumo do mês";
     const nextSummaryTitle = isSelectionSummary
       ? `${selectedEntryIds.size} ${selectedEntryIds.size === 1 ? "lançamento" : "lançamentos"}`
-      : periodLabel;
+      : formatMonthSummaryLabel(periodLabel);
     if (summaryMonthTitle.textContent !== nextSummaryTitle) {
       summaryMonthTitle.textContent = nextSummaryTitle;
       pulseElement(summaryMonthTitle);
