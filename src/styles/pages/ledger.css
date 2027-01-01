@@ -1160,7 +1160,7 @@
 
 .ledger-day-pill {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   padding: 4px 14px;
   border: 1px solid var(--border-default);
@@ -1172,6 +1172,22 @@
     border-color 220ms ease,
     background-color 220ms ease,
     box-shadow 220ms ease;
+}
+
+.ledger-day-selection {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ledger-day-selection input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
 }
 
 .ledger-day-label {

@@ -1114,6 +1114,10 @@ export function initializeTransactionPage(
     const selectedEntries = currentRecorteEntries.filter((entry) =>
       selectedEntryIds.has(entry.id),
     );
+    const allScopeEntriesSelected =
+      selectedEntryIds.size > 0 &&
+      currentRecorteEntries.length > 0 &&
+      selectedEntryIds.size === currentRecorteEntries.length;
     syncSummaryPanel(
       currentSummaryPeriodLabel,
       selectedEntryIds.size > 0
@@ -1122,7 +1126,7 @@ export function initializeTransactionPage(
       currentSummaryDayOptions,
       currentSummaryToday,
       currentSummaryShowEmptyPeriod,
-      selectedEntryIds.size > 0,
+      selectedEntryIds.size > 0 && !allScopeEntriesSelected,
     );
   }
 
@@ -1148,9 +1152,9 @@ export function initializeTransactionPage(
     summaryPanel.hidden = false;
     ledgerWorkspace.classList.remove("is-empty");
     summaryEyebrow.textContent = isSelectionSummary
-      ? "Resumo da seleção"
+      ? "Resumo parcial"
       : showEmptyPeriod
-        ? "Resumo do período"
+        ? "Resumo da semana"
         : "Resumo do mês";
     const nextSummaryTitle = isSelectionSummary
       ? `${selectedEntryIds.size} ${selectedEntryIds.size === 1 ? "lançamento" : "lançamentos"}`
@@ -1160,6 +1164,16 @@ export function initializeTransactionPage(
       pulseElement(summaryMonthTitle);
     } else {
       summaryMonthTitle.textContent = nextSummaryTitle;
+    }
+    const balanceLabel = summaryValues.querySelector<HTMLElement>(
+      ".ledger-summary-row.is-balance > span",
+    );
+    if (balanceLabel) {
+      balanceLabel.textContent = isSelectionSummary
+        ? "Saldo parcial"
+        : showEmptyPeriod
+          ? "Saldo da semana"
+          : "Saldo do mês";
     }
 
     const incomeCents = sumEntriesCents(
@@ -1302,7 +1316,33 @@ export function initializeTransactionPage(
       }
       checkbox.closest(".ledger-entry")?.classList.remove("is-selected");
     }
+    syncDaySelectionCheckboxes();
     syncSelectionSummary();
+  }
+
+  function syncDaySelectionCheckboxes(): void {
+    for (const separator of transactionList.querySelectorAll<HTMLElement>(
+      ".ledger-day-separator",
+    )) {
+      const checkbox = separator.querySelector<HTMLInputElement>(
+        ".ledger-day-selection input",
+      );
+      if (!checkbox) {
+        continue;
+      }
+      const dayEntries = Array.from(
+        transactionList.querySelectorAll<HTMLElement>(
+          `.ledger-entry[data-day="${separator.dataset.day ?? ""}"]`,
+        ),
+      );
+      const selectedCount = dayEntries.filter((row) =>
+        selectedEntryIds.has(row.dataset.entryId ?? ""),
+      ).length;
+      checkbox.checked =
+        dayEntries.length > 0 && selectedCount === dayEntries.length;
+      checkbox.indeterminate =
+        selectedCount > 0 && selectedCount < dayEntries.length;
+    }
   }
 
   function jumpToDay(targetDay: string): void {
@@ -1506,6 +1546,7 @@ export function initializeTransactionPage(
     date: string,
     count: number,
     today: string,
+    dayEntries: readonly FinancialEntry[],
   ): HTMLElement {
     const separator = document.createElement("div");
     separator.className = "ledger-day-separator";
@@ -1515,6 +1556,16 @@ export function initializeTransactionPage(
     const pill = document.createElement("span");
     pill.className = "ledger-day-pill";
 
+    const selection = document.createElement("label");
+    selection.className = "ledger-day-selection";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.setAttribute(
+      "aria-label",
+      `Selecionar lançamentos de ${formatDayGroupLabel(date, today)}`,
+    );
+    selection.append(checkbox);
+
     const label = document.createElement("span");
     label.className = "ledger-day-label";
     label.textContent = formatDayGroupLabel(date, today);
@@ -1523,7 +1574,36 @@ export function initializeTransactionPage(
     countText.className = "ledger-day-count";
     countText.textContent = formatEntryCount(count);
 
-    pill.append(label, countText);
+    pill.append(selection, label, countText);
+    checkbox.addEventListener("change", () => {
+      for (const entry of dayEntries) {
+        if (checkbox.checked) {
+          selectedEntryIds.add(entry.id);
+        } else {
+          selectedEntryIds.delete(entry.id);
+        }
+      }
+      for (const row of transactionList.querySelectorAll<HTMLElement>(
+        `.ledger-entry[data-day="${date}"]`,
+      )) {
+        const entryCheckbox =
+          row.querySelector<HTMLInputElement>(".ledger-entry-selection input");
+        const selected = selectedEntryIds.has(row.dataset.entryId ?? "");
+        if (entryCheckbox) {
+          entryCheckbox.checked = selected;
+        }
+        row.classList.toggle("is-selected", selected);
+        const selectionLabel =
+          row.querySelector<HTMLElement>(".ledger-entry-selection > span");
+        if (selectionLabel) {
+          selectionLabel.textContent = selected ? "Selecionado" : "Selecionar";
+        }
+      }
+      checkbox.indeterminate = false;
+      syncSelectionControls();
+      syncDaySelectionCheckboxes();
+      syncSelectionSummary();
+    });
     separator.append(pill);
     return separator;
   }
@@ -1570,6 +1650,7 @@ export function initializeTransactionPage(
         ? "Selecionado"
         : "Selecionar";
       syncSelectionControls();
+      syncDaySelectionCheckboxes();
       syncSelectionSummary();
     });
     return label;
@@ -1988,7 +2069,7 @@ export function initializeTransactionPage(
       }
       dayOptions.push({ date: dayKey, count: dayEntries.length });
       groupedChildren.push(
-        renderDaySeparator(dayKey, dayEntries.length, today),
+        renderDaySeparator(dayKey, dayEntries.length, today, dayEntries),
       );
       for (const entry of dayEntries) {
         groupedChildren.push(
@@ -2034,6 +2115,7 @@ export function initializeTransactionPage(
     currentRecorteEntries = categoryPeriodEntries;
     syncSelectionSummary();
     transactionList.replaceChildren(...groupedChildren);
+    syncDaySelectionCheckboxes();
     transactionList.hidden = groupedChildren.length === 0;
     const hasEntriesInPeriod =
       categoryPeriodEntries.length > 0 ||
