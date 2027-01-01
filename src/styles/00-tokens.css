@@ -38,6 +38,13 @@
   --topbar-height: 88px;
 }
 
+@media (max-width: 767px) {
+  :root {
+    --text-caption: 0.9375rem;
+    --text-base: 1.125rem;
+  }
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg-app: #10161D;

@@ -118,7 +118,7 @@ input:disabled {
 }
 
 .transaction-reporting-note {
-  margin: 0;
+  margin: 12px 0 14px;
   color: var(--text-muted);
   font-size: var(--text-caption);
 }
@@ -285,11 +285,12 @@ input:disabled {
 }
 
 .ledger-entry {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  padding: 15px 17px;
+  padding: 15px 17px 15px 64px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -297,6 +298,14 @@ input:disabled {
 
 .ledger-entry.is-credit-projection {
   border-left: 3px solid var(--accent-primary);
+}
+
+.ledger-entry.is-selected {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  box-shadow:
+    0 0 0 2px var(--accent-soft),
+    0 8px 22px rgb(29 90 150 / 12%);
 }
 
 .ledger-credit-month-heading {

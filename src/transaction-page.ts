@@ -174,6 +174,27 @@ function formatEntryCount(count: number): string {
   return `${count} ${count === 1 ? "lançamento" : "lançamentos"}`;
 }
 
+function pulseElement(element: HTMLElement): void {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  element.style.setProperty(
+    "--ledger-original-color",
+    getComputedStyle(element).color,
+  );
+  element.classList.remove("is-updating");
+  void element.offsetWidth;
+  element.classList.add("is-updating");
+  element.addEventListener(
+    "animationend",
+    () => {
+      element.classList.remove("is-updating");
+      element.style.removeProperty("--ledger-original-color");
+    },
+    { once: true },
+  );
+}
+
 function formatSignedMoney(cents: number): string {
   if (cents === 0) {
     return formatMoney(moneyFromCents(0));
@@ -349,7 +370,25 @@ export function initializeTransactionPage(
     nextMonthButton,
   );
   resultCount.before(monthToolbar);
-  monthToolbar.append(monthControls, resultCount);
+  const removeSelectedButton = makeButton(
+    "Remover selecionados",
+    "ledger-remove-selected",
+    "Remover os lançamentos atualmente selecionados",
+  );
+  removeSelectedButton.hidden = true;
+  const clearToolbarSelectionButton = makeButton(
+    "Desmarcar todos",
+    "ledger-clear-toolbar-selection",
+    "Desmarcar todas as transações selecionadas",
+  );
+  clearToolbarSelectionButton.hidden = true;
+  const selectionToolbarHeader = document.createElement("div");
+  selectionToolbarHeader.className = "ledger-selection-toolbar-header";
+  selectionToolbarHeader.append(resultCount, clearToolbarSelectionButton);
+  const selectionToolbarActions = document.createElement("div");
+  selectionToolbarActions.className = "ledger-selection-toolbar-actions";
+  selectionToolbarActions.append(selectionToolbarHeader, removeSelectedButton);
+  monthToolbar.append(monthControls, selectionToolbarActions);
 
   const reportingNote = document.createElement("p");
   reportingNote.className = "transaction-reporting-note";
@@ -406,6 +445,15 @@ export function initializeTransactionPage(
   summaryToggleChevron.append(summaryToggleChevronPath);
   summaryToggle.append(summaryToggleLabel, summaryToggleChevron);
 
+  const filterToggle = summaryToggle.cloneNode(true) as HTMLButtonElement;
+  filterToggle.className = "ledger-filter-mobile-toggle";
+  filterToggle.setAttribute("aria-controls", "ledger-mobile-filters");
+  const filterToggleLabel = filterToggle.querySelector("span");
+  if (!filterToggleLabel) {
+    throw new Error("O botão de filtros não possui um rótulo.");
+  }
+  filterToggleLabel.textContent = "Filtros e navegação";
+
   const summaryContent = document.createElement("div");
   summaryContent.className = "ledger-summary-collapse";
   summaryContent.id = "ledger-month-summary";
@@ -450,6 +498,49 @@ export function initializeTransactionPage(
   const filterLabel = document.createElement("span");
   filterLabel.className = "ledger-summary-label";
   filterLabel.textContent = "Filtrar lista";
+
+  const categoryFilterLabel = document.createElement("label");
+  categoryFilterLabel.className = "ledger-summary-label";
+  categoryFilterLabel.htmlFor = "ledger-category-filter";
+  categoryFilterLabel.textContent = "Categoria";
+  const categoryFilterSelect = document.createElement("select");
+  categoryFilterSelect.id = "ledger-category-filter";
+  categoryFilterSelect.className = "ledger-category-select";
+  const categoryAllOption = document.createElement("option");
+  categoryAllOption.value = "all";
+  categoryAllOption.textContent = "Todas as categorias";
+  categoryFilterSelect.append(categoryAllOption);
+  for (const categoryDirection of ["income", "expense"] as const) {
+    for (const category of transactionCategories[categoryDirection]) {
+      if (
+        Array.from(categoryFilterSelect.options).some(
+          (option) => option.value === category.id,
+        )
+      ) {
+        continue;
+      }
+      const option = document.createElement("option");
+      option.value = category.id;
+      option.textContent =
+        categoryDirection === "income"
+          ? `${category.label} · entradas`
+          : `${category.label} · saídas`;
+      categoryFilterSelect.append(option);
+    }
+  }
+
+  const selectionSection = document.createElement("div");
+  selectionSection.className =
+    "ledger-summary-section ledger-selection-section";
+  const selectionCount = document.createElement("span");
+  selectionCount.className = "ledger-selection-count";
+  const clearSelectionButton = makeButton(
+    "Desmarcar todos",
+    "ledger-clear-selection",
+    "Desmarcar todas as transações selecionadas",
+  );
+  clearSelectionButton.hidden = true;
+  selectionSection.append(selectionCount, clearSelectionButton);
 
   const filterGrid = document.createElement("div");
   filterGrid.className = "ledger-filter-grid";
@@ -504,8 +595,11 @@ export function initializeTransactionPage(
   filterSection.append(
     filterLabel,
     filterGrid,
+    categoryFilterLabel,
+    categoryFilterSelect,
     lastSevenDaysToggleLabel,
     sortToggleLabel,
+    selectionSection,
   );
 
   const jumpSection = document.createElement("div");
@@ -519,39 +613,99 @@ export function initializeTransactionPage(
   jumpDaySelect.className = "ledger-jump-select";
   jumpSection.append(jumpLabel, jumpDaySelect);
 
-  summaryPanel.append(
-    summaryContent,
-    filterDivider,
+  const filterContent = document.createElement("div");
+  filterContent.className = "ledger-filter-collapse";
+  filterContent.id = "ledger-mobile-filters";
+  filterContent.setAttribute("aria-hidden", "true");
+  const filterContentInner = document.createElement("div");
+  filterContentInner.className = "ledger-filter-collapse-inner";
+  filterContentInner.append(
     filterSection,
+    filterDivider,
     jumpDivider,
     jumpSection,
-    summaryToggle,
   );
+  filterContent.append(filterContentInner);
+
+  summaryPanel.append(summaryContent, filterContent, filterToggle, summaryToggle);
 
   const mobileSummaryQuery = window.matchMedia("(max-width: 767px)");
   let summaryExpanded = false;
-  const syncSummaryDisclosure = (): void => {
+  let filtersExpanded = false;
+  const syncMobileDisclosures = (): void => {
     const mobile = mobileSummaryQuery.matches;
     summaryToggle.hidden = !mobile;
+    filterToggle.hidden = !mobile;
     summaryToggle.setAttribute(
       "aria-expanded",
       String(mobile && summaryExpanded),
     );
+    filterToggle.setAttribute(
+      "aria-expanded",
+      String(mobile && filtersExpanded),
+    );
     summaryContent.dataset.expanded = String(!mobile || summaryExpanded);
+    filterContent.dataset.expanded = String(!mobile || filtersExpanded);
     summaryContent.setAttribute(
       "aria-hidden",
       String(mobile && !summaryExpanded),
     );
+    filterContent.setAttribute(
+      "aria-hidden",
+      String(mobile && !filtersExpanded),
+    );
   };
   summaryToggle.addEventListener("click", () => {
     summaryExpanded = !summaryExpanded;
-    syncSummaryDisclosure();
+    syncMobileDisclosures();
   });
+  filterToggle.addEventListener("click", () => {
+    filtersExpanded = !filtersExpanded;
+    syncMobileDisclosures();
+  });
+  const syncEntryDisclosureForViewport = (): void => {
+    const mobile = mobileSummaryQuery.matches;
+    for (const row of transactionList.querySelectorAll<HTMLElement>(
+      ".ledger-entry",
+    )) {
+      const toggle = row.querySelector<HTMLButtonElement>(
+        ".ledger-entry-expand-toggle",
+      );
+      if (!toggle) {
+        continue;
+      }
+      if (mobile) {
+        row.classList.remove("is-expanded");
+      } else {
+        row.classList.add("is-expanded");
+      }
+      const collapsedTime = row.querySelector<HTMLElement>(
+        ".ledger-entry-collapsed-time",
+      );
+      if (collapsedTime) {
+        collapsedTime.hidden = !mobile;
+      }
+      toggle.hidden = !mobile;
+      toggle.setAttribute("aria-expanded", String(!mobile));
+      const description =
+        row.querySelector("h2")?.textContent?.trim() || "lançamento";
+      toggle.setAttribute(
+        "aria-label",
+        `${mobile ? "Mostrar" : "Ocultar"} detalhes de ${description}`,
+      );
+      const label = toggle.querySelector("span");
+      if (label) {
+        label.textContent = mobile ? "Detalhes" : "Diminuir";
+      }
+    }
+  };
   mobileSummaryQuery.addEventListener("change", () => {
     summaryExpanded = false;
-    syncSummaryDisclosure();
+    filtersExpanded = false;
+    syncMobileDisclosures();
+    syncEntryDisclosureForViewport();
   });
-  syncSummaryDisclosure();
+  syncMobileDisclosures();
 
   emptyState.before(ledgerWorkspace);
   ledgerMain.append(emptyState, listStage);
@@ -596,6 +750,46 @@ export function initializeTransactionPage(
     }
   }
 
+  function syncCategoryFilterOptions(): void {
+    const selected = activeCategoryId;
+    categoryFilterSelect.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = "Todas as categorias";
+    categoryFilterSelect.append(allOption);
+    for (const categoryDirection of ["income", "expense"] as const) {
+      for (const category of transactionCategories[categoryDirection]) {
+        if (
+          Array.from(categoryFilterSelect.options).some(
+            (option) => option.value === category.id,
+          )
+        ) {
+          continue;
+        }
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent =
+          categoryDirection === "income"
+            ? `${category.label} · entradas`
+            : `${category.label} · saídas`;
+        categoryFilterSelect.append(option);
+      }
+    }
+    if (
+      selected !== "all" &&
+      !Array.from(categoryFilterSelect.options).some(
+        (option) => option.value === selected,
+      )
+    ) {
+      const unavailable = document.createElement("option");
+      unavailable.value = selected;
+      unavailable.textContent =
+        categoryName(selected) ?? "Categoria indisponível";
+      categoryFilterSelect.append(unavailable);
+    }
+    categoryFilterSelect.value = selected;
+  }
+
   syncCategoryOptions(categoryInput, "expense");
   syncCategoryOptions(incomeCategoryInput, "income");
 
@@ -613,6 +807,19 @@ export function initializeTransactionPage(
   let editingId: string | null = null;
   let direction: TransactionDirection = "expense";
   let activeFilter: LedgerFilter = "all";
+  let activeCategoryId = "all";
+  const selectedEntryIds = new Set<string>();
+  let currentRecorteEntries: readonly Pick<
+    FinancialEntry,
+    "id" | "categoryId" | "direction" | "amountCents"
+  >[] = [];
+  let currentSummaryPeriodLabel: string | null = null;
+  let currentSummaryShowEmptyPeriod = false;
+  let currentSummaryDayOptions: ReadonlyArray<{ date: string; count: number }> = [];
+  let currentSummaryToday = "";
+  let currentResultCountText = "";
+  syncCategoryFilterOptions();
+  syncSelectionControls();
   let oldestFirst = false;
   let lastSevenDaysOnly = false;
   let listHeightAnimation: Animation | null = null;
@@ -899,6 +1106,22 @@ export function initializeTransactionPage(
     );
   }
 
+  function syncSelectionSummary(): void {
+    const selectedEntries = currentRecorteEntries.filter((entry) =>
+      selectedEntryIds.has(entry.id),
+    );
+    syncSummaryPanel(
+      currentSummaryPeriodLabel,
+      selectedEntryIds.size > 0
+        ? selectedEntries
+        : currentRecorteEntries,
+      currentSummaryDayOptions,
+      currentSummaryToday,
+      currentSummaryShowEmptyPeriod,
+      selectedEntryIds.size > 0,
+    );
+  }
+
   function syncSummaryPanel(
     periodLabel: string | null,
     periodEntries: readonly Pick<
@@ -908,6 +1131,7 @@ export function initializeTransactionPage(
     dayOptions: ReadonlyArray<{ date: string; count: number }>,
     today: string,
     showEmptyPeriod: boolean,
+    isSelectionSummary = false,
   ): void {
     if (!periodLabel || (periodEntries.length === 0 && !showEmptyPeriod)) {
       summaryPanel.hidden = true;
@@ -919,10 +1143,20 @@ export function initializeTransactionPage(
 
     summaryPanel.hidden = false;
     ledgerWorkspace.classList.remove("is-empty");
-    summaryEyebrow.textContent = showEmptyPeriod
-      ? "Resumo do período"
-      : "Resumo do mês";
-    summaryMonthTitle.textContent = periodLabel;
+    summaryEyebrow.textContent = isSelectionSummary
+      ? "Resumo da seleção"
+      : showEmptyPeriod
+        ? "Resumo do período"
+        : "Resumo do mês";
+    const nextSummaryTitle = isSelectionSummary
+      ? `${selectedEntryIds.size} ${selectedEntryIds.size === 1 ? "lançamento" : "lançamentos"}`
+      : periodLabel;
+    if (summaryMonthTitle.textContent !== nextSummaryTitle) {
+      summaryMonthTitle.textContent = nextSummaryTitle;
+      pulseElement(summaryMonthTitle);
+    } else {
+      summaryMonthTitle.textContent = nextSummaryTitle;
+    }
 
     const incomeCents = sumEntriesCents(
       periodEntries.filter((entry) => entry.direction === "income"),
@@ -932,18 +1166,35 @@ export function initializeTransactionPage(
     );
     const balanceCents = incomeCents - expenseCents;
 
-    incomeSummaryRow.value.textContent =
+    const nextIncomeText =
       incomeCents > 0
         ? formatSignedMoney(incomeCents)
         : formatMoney(moneyFromCents(0));
-    expenseSummaryRow.value.textContent =
+    const nextExpenseText =
       expenseCents > 0
         ? formatSignedMoney(-expenseCents)
         : formatMoney(moneyFromCents(0));
-    balanceSummaryRow.value.textContent = formatSignedMoney(balanceCents);
+    const nextBalanceText = formatSignedMoney(balanceCents);
     balanceSummaryRow.value.classList.toggle("is-positive", balanceCents > 0);
     balanceSummaryRow.value.classList.toggle("is-negative", balanceCents < 0);
-
+    if (incomeSummaryRow.value.textContent !== nextIncomeText) {
+      incomeSummaryRow.value.textContent = nextIncomeText;
+      pulseElement(incomeSummaryRow.value);
+    } else {
+      incomeSummaryRow.value.textContent = nextIncomeText;
+    }
+    if (expenseSummaryRow.value.textContent !== nextExpenseText) {
+      expenseSummaryRow.value.textContent = nextExpenseText;
+      pulseElement(expenseSummaryRow.value);
+    } else {
+      expenseSummaryRow.value.textContent = nextExpenseText;
+    }
+    if (balanceSummaryRow.value.textContent !== nextBalanceText) {
+      balanceSummaryRow.value.textContent = nextBalanceText;
+      pulseElement(balanceSummaryRow.value);
+    } else {
+      balanceSummaryRow.value.textContent = nextBalanceText;
+    }
     const incomeCount = periodEntries.filter(
       (entry) => entry.direction === "income",
     ).length;
@@ -987,6 +1238,8 @@ export function initializeTransactionPage(
     if (!currentMonthSummaries.some((item) => item.month === nextMonth)) {
       return;
     }
+    selectedEntryIds.clear();
+    syncSelectionControls();
     renderTransactions({ preferredMonth: nextMonth, animateSlide: true });
   }
 
@@ -995,7 +1248,57 @@ export function initializeTransactionPage(
       return;
     }
     activeFilter = nextFilter;
+    selectedEntryIds.clear();
+    syncSelectionControls();
     renderTransactions({ animateFilter: true });
+  }
+
+  function setCategoryFilter(nextCategoryId: string): void {
+    if (nextCategoryId === activeCategoryId) {
+      return;
+    }
+    activeCategoryId = nextCategoryId;
+    selectedEntryIds.clear();
+    syncSelectionControls();
+    renderTransactions({ animateFilter: true });
+  }
+
+  function syncSelectionControls(): void {
+    const count = selectedEntryIds.size;
+    selectionCount.textContent =
+      count === 0
+        ? "Nenhuma transação selecionada"
+        : `${formatEntryCount(count)} selecionado${count === 1 ? "" : "s"}`;
+    clearSelectionButton.hidden = count === 0;
+    clearToolbarSelectionButton.hidden = count === 0;
+    removeSelectedButton.hidden = count === 0;
+    selectionToolbarActions.classList.toggle("is-selecting", count > 0);
+    resultCount.classList.toggle("is-selection-mode", count > 0);
+    resultCount.textContent =
+      count > 0 ? "Modo de seleção" : currentResultCountText;
+  }
+
+  function clearSelection(): void {
+    selectedEntryIds.clear();
+    syncSelectionControls();
+    for (const checkbox of transactionList.querySelectorAll<HTMLInputElement>(
+      ".ledger-entry-selection input",
+    )) {
+      checkbox.checked = false;
+      const description =
+        checkbox
+          .closest(".ledger-entry")
+          ?.querySelector("h2")
+          ?.textContent?.trim() || "transação";
+      checkbox.setAttribute("aria-label", `Selecionar ${description}`);
+      const selectionLabel =
+        checkbox.closest(".ledger-entry-selection")?.querySelector("span");
+      if (selectionLabel) {
+        selectionLabel.textContent = "Selecionar";
+      }
+      checkbox.closest(".ledger-entry")?.classList.remove("is-selected");
+    }
+    syncSelectionSummary();
   }
 
   function jumpToDay(targetDay: string): void {
@@ -1179,6 +1482,8 @@ export function initializeTransactionPage(
 
     entries = nextEntries;
     suppressedAutomaticOccurrenceIds = [...nextSuppressions];
+    selectedEntryIds.clear();
+    syncSelectionControls();
     clearStorageError();
     feedback.textContent = successMessage;
     feedback.hidden = false;
@@ -1229,6 +1534,85 @@ export function initializeTransactionPage(
     return link;
   }
 
+  function createSelectionCheckbox(
+    entryId: string,
+    description: string,
+  ): HTMLLabelElement {
+    const label = document.createElement("label");
+    label.className = "ledger-entry-selection";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedEntryIds.has(entryId);
+    checkbox.setAttribute(
+      "aria-label",
+      `${checkbox.checked ? "Desmarcar" : "Selecionar"} ${description}`,
+    );
+    const selectionLabel = document.createElement("span");
+    selectionLabel.textContent = checkbox.checked ? "Selecionado" : "Selecionar";
+    label.append(checkbox, selectionLabel);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) {
+        selectedEntryIds.add(entryId);
+      } else {
+        selectedEntryIds.delete(entryId);
+      }
+      const row = checkbox.closest<HTMLElement>(".ledger-entry");
+      row?.classList.toggle("is-selected", checkbox.checked);
+      checkbox.setAttribute(
+        "aria-label",
+        `${checkbox.checked ? "Desmarcar" : "Selecionar"} ${description}`,
+      );
+      selectionLabel.textContent = checkbox.checked
+        ? "Selecionado"
+        : "Selecionar";
+      syncSelectionControls();
+      syncSelectionSummary();
+    });
+    return label;
+  }
+
+  function createEntryExpandToggle(
+    row: HTMLElement,
+    details: HTMLElement,
+    actions: HTMLElement,
+    description: string,
+  ): HTMLButtonElement {
+    const button = makeButton(
+      "",
+      "ledger-entry-expand-toggle",
+      `Mostrar detalhes de ${description}`,
+    );
+    button.hidden = !mobileSummaryQuery.matches;
+    button.setAttribute("aria-expanded", String(!mobileSummaryQuery.matches));
+    button.setAttribute("aria-controls", `${details.id} ${actions.id}`);
+    const label = document.createElement("span");
+    label.textContent = "Detalhes";
+    const chevron = createChevronIcon("next");
+    button.append(label, chevron);
+    if (!mobileSummaryQuery.matches) {
+      row.classList.add("is-expanded");
+    }
+    button.addEventListener("click", () => {
+      if (!mobileSummaryQuery.matches) {
+        return;
+      }
+      const expanded = row.classList.toggle("is-expanded");
+      button.setAttribute("aria-expanded", String(expanded));
+      button.setAttribute(
+        "aria-label",
+        `${expanded ? "Ocultar" : "Mostrar"} detalhes de ${description}`,
+      );
+      label.textContent = expanded ? "Diminuir" : "Detalhes";
+      const collapsedTime = row.querySelector<HTMLElement>(
+        ".ledger-entry-collapsed-time",
+      );
+      if (collapsedTime) {
+        collapsedTime.hidden = expanded;
+      }
+    });
+    return button;
+  }
+
   function renderEntry(
     entry: FinancialEntry,
     projection?: CreditCardTransactionProjection<FinancialEntry>,
@@ -1236,7 +1620,10 @@ export function initializeTransactionPage(
     const row = document.createElement("article");
     row.className = `ledger-entry ${entry.direction}${projection ? " is-credit-projection" : ""}`;
     row.dataset.day = entry.date;
+    row.dataset.entryId = entry.id;
     row.setAttribute("role", "listitem");
+    const selection = createSelectionCheckbox(entry.id, entry.description);
+    row.classList.toggle("is-selected", selectedEntryIds.has(entry.id));
 
     const movementMark = document.createElement("span");
     movementMark.className = "ledger-entry-mark";
@@ -1264,6 +1651,7 @@ export function initializeTransactionPage(
       : [category, formatEntryDate(entry.date, entry.time)];
     details.textContent = detailParts.join(" · ");
     details.title = details.textContent;
+    details.id = `ledger-entry-details-${crypto.randomUUID()}`;
     summary.append(heading, details);
 
     const amount = document.createElement("strong");
@@ -1276,6 +1664,7 @@ export function initializeTransactionPage(
 
     const actions = document.createElement("div");
     actions.className = "ledger-entry-actions";
+    actions.id = `ledger-entry-actions-${crypto.randomUUID()}`;
     if (projection) {
       actions.append(createCreditCardLink());
     } else if (entry.classification === "dynamic") {
@@ -1311,7 +1700,24 @@ export function initializeTransactionPage(
       });
       actions.append(removeButton);
     }
-    row.append(content, actions);
+    const expandToggle = createEntryExpandToggle(
+      row,
+      details,
+      actions,
+      entry.description,
+    );
+    const mobileFooter = document.createElement("div");
+    mobileFooter.className = "ledger-entry-mobile-footer";
+    mobileFooter.append(selection);
+    if (entry.time) {
+      const collapsedTime = document.createElement("span");
+      collapsedTime.className = "ledger-entry-collapsed-time";
+      collapsedTime.textContent = entry.time;
+      collapsedTime.hidden = !mobileSummaryQuery.matches;
+      mobileFooter.append(collapsedTime);
+    }
+    mobileFooter.append(actions, expandToggle);
+    row.append(content, mobileFooter);
     return row;
   }
 
@@ -1321,7 +1727,10 @@ export function initializeTransactionPage(
     const { entry } = projection;
     const row = document.createElement("article");
     row.className = "ledger-entry expense is-credit-projection is-month-only";
+    row.dataset.entryId = entry.id;
     row.setAttribute("role", "listitem");
+    const selection = createSelectionCheckbox(entry.id, entry.description);
+    row.classList.toggle("is-selected", selectedEntryIds.has(entry.id));
 
     const movementMark = document.createElement("span");
     movementMark.className = "ledger-entry-mark";
@@ -1339,6 +1748,7 @@ export function initializeTransactionPage(
       `Fatura ${formatMonthLongLabel(entry.month)}`,
     ].join(" · ");
     details.title = details.textContent;
+    details.id = `ledger-entry-details-${crypto.randomUUID()}`;
     summary.append(heading, details);
 
     const amount = document.createElement("strong");
@@ -1351,8 +1761,18 @@ export function initializeTransactionPage(
 
     const actions = document.createElement("div");
     actions.className = "ledger-entry-actions";
+    actions.id = `ledger-entry-actions-${crypto.randomUUID()}`;
     actions.append(createCreditCardLink());
-    row.append(content, actions);
+    const expandToggle = createEntryExpandToggle(
+      row,
+      details,
+      actions,
+      entry.description,
+    );
+    const mobileFooter = document.createElement("div");
+    mobileFooter.className = "ledger-entry-mobile-footer";
+    mobileFooter.append(selection, actions, expandToggle);
+    row.append(content, mobileFooter);
     return row;
   }
 
@@ -1381,14 +1801,23 @@ export function initializeTransactionPage(
       const periodDescription = lastSevenDaysOnly
         ? "nos últimos 7 dias."
         : "neste mês.";
-      emptyCopy.textContent =
-        activeFilter === "income"
-          ? `Não há entradas registradas ${periodDescription}`
-          : activeFilter === "expense"
-            ? `Não há saídas registradas ${periodDescription}`
-            : lastSevenDaysOnly
-              ? "Não há lançamentos nos últimos 7 dias."
-              : "Não há lançamentos neste mês.";
+      const categoryNameText =
+        activeCategoryId === "all"
+          ? null
+          : categoryName(activeCategoryId);
+      if (categoryNameText) {
+        emptyCopy.textContent =
+          `Não há lançamentos da categoria “${categoryNameText}” ${periodDescription}`;
+      } else {
+        emptyCopy.textContent =
+          activeFilter === "income"
+            ? `Não há entradas registradas ${periodDescription}`
+            : activeFilter === "expense"
+              ? `Não há saídas registradas ${periodDescription}`
+              : lastSevenDaysOnly
+                ? "Não há lançamentos nos últimos 7 dias."
+                : "Não há lançamentos neste mês.";
+      }
     }
     clearFilterButton.hidden = false;
   }
@@ -1402,6 +1831,7 @@ export function initializeTransactionPage(
       return;
     }
 
+    syncCategoryFilterOptions();
     clearDayHighlight();
 
     const today = localToday();
@@ -1501,6 +1931,12 @@ export function initializeTransactionPage(
       ...creditDailyEntries,
       ...creditMonthlyEntries.map(({ entry }) => entry),
     ];
+    const categoryPeriodEntries =
+      activeCategoryId === "all"
+        ? periodEntries
+        : periodEntries.filter(
+            (entry) => entry.categoryId === activeCategoryId,
+          );
     const datedEntries = [...ordinaryPeriodEntries, ...creditDailyEntries];
 
     const filteredEntries = filterTransactions(datedEntries, {
@@ -1510,7 +1946,7 @@ export function initializeTransactionPage(
           : "all",
       classification: "all",
       status: "settled",
-      categoryId: "all",
+      categoryId: activeCategoryId,
       search: "",
       ...(lastSevenDaysOnly ? {} : { month: nextMonth ?? undefined }),
       sortOrder: oldestFirst ? "oldest-first" : "newest-first",
@@ -1518,7 +1954,9 @@ export function initializeTransactionPage(
     const filteredMonthlyEntries = creditMonthlyEntries
       .filter(
         ({ entry }) =>
-          activeFilter === "all" || entry.direction === activeFilter,
+          (activeFilter === "all" || entry.direction === activeFilter) &&
+          (activeCategoryId === "all" ||
+            entry.categoryId === activeCategoryId),
       )
       .sort((left, right) =>
         left.entry.description.localeCompare(right.entry.description, "pt-BR"),
@@ -1581,21 +2019,20 @@ export function initializeTransactionPage(
 
     syncMonthControls(monthSummaries, nextMonth, shouldSlide);
     monthControls.hidden = lastSevenDaysOnly || monthControls.hidden;
-    syncSummaryPanel(
-      lastSevenDaysOnly
-        ? "Últimos 7 dias"
-        : nextMonth
-          ? formatMonthLongLabel(nextMonth)
-          : null,
-      periodEntries,
-      dayOptions,
-      today,
-      lastSevenDaysOnly,
-    );
+    currentSummaryPeriodLabel = lastSevenDaysOnly
+      ? "Últimos 7 dias"
+      : nextMonth
+        ? formatMonthLongLabel(nextMonth)
+        : null;
+    currentSummaryDayOptions = dayOptions;
+    currentSummaryToday = today;
+    currentSummaryShowEmptyPeriod = lastSevenDaysOnly;
+    currentRecorteEntries = categoryPeriodEntries;
+    syncSelectionSummary();
     transactionList.replaceChildren(...groupedChildren);
     transactionList.hidden = groupedChildren.length === 0;
     const hasEntriesInPeriod =
-      periodEntries.length > 0 ||
+      categoryPeriodEntries.length > 0 ||
       (lastSevenDaysOnly && monthlyProjections.length > 0);
     syncEmptyState(
       lastSevenDaysOnly
@@ -1606,10 +2043,20 @@ export function initializeTransactionPage(
 
     const visibleCount =
       filteredEntries.length + filteredMonthlyEntries.length;
-    resultCount.textContent =
-      activeFilter === "all" || periodEntries.length === 0
-        ? formatEntryCount(visibleCount)
-        : `${visibleCount} de ${formatEntryCount(periodEntries.length)}`;
+    if (selectedEntryIds.size > 0) {
+      currentResultCountText =
+        (activeFilter === "all" && activeCategoryId === "all") ||
+        categoryPeriodEntries.length === 0
+          ? formatEntryCount(visibleCount)
+          : `${visibleCount} de ${formatEntryCount(categoryPeriodEntries.length)}`;
+    } else {
+      currentResultCountText =
+        (activeFilter === "all" && activeCategoryId === "all") ||
+        categoryPeriodEntries.length === 0
+          ? formatEntryCount(visibleCount)
+          : `${visibleCount} de ${formatEntryCount(categoryPeriodEntries.length)}`;
+    }
+    syncSelectionControls();
 
     if (shouldSlide && previousMonth && nextMonth) {
       animateListTransition(
@@ -1812,19 +2259,68 @@ export function initializeTransactionPage(
 
   sortToggle.addEventListener("change", () => {
     oldestFirst = sortToggle.checked;
+    selectedEntryIds.clear();
+    syncSelectionControls();
     renderTransactions({ animateFilter: true });
   });
 
   lastSevenDaysToggle.addEventListener("change", () => {
     lastSevenDaysOnly = lastSevenDaysToggle.checked;
+    selectedEntryIds.clear();
+    syncSelectionControls();
     renderTransactions({ animateFilter: true });
   });
 
+  categoryFilterSelect.addEventListener("change", () => {
+    setCategoryFilter(categoryFilterSelect.value);
+  });
+
+  removeSelectedButton.addEventListener("click", () => {
+    const removableEntries = entries.filter((entry) =>
+      selectedEntryIds.has(entry.id),
+    );
+    if (removableEntries.length === 0) {
+      window.alert(
+        "Os itens selecionados são parcelas de cartão ou não podem ser removidos em lote.",
+      );
+      return;
+    }
+    if (
+      !window.confirm(
+        `Remover ${formatEntryCount(removableEntries.length)} selecionado${removableEntries.length === 1 ? "" : "s"}?`,
+      )
+    ) {
+      return;
+    }
+    const removableIds = new Set(removableEntries.map((entry) => entry.id));
+    const nextSuppressions = new Set(suppressedAutomaticOccurrenceIds);
+    for (const entry of removableEntries) {
+      if (entry.autoGenerated) {
+        nextSuppressions.add(entry.id);
+      }
+    }
+    commit(
+      entries.filter((entry) => !removableIds.has(entry.id)),
+      `${formatEntryCount(removableEntries.length)} removido${removableEntries.length === 1 ? "" : "s"}.`,
+      [...nextSuppressions],
+    );
+  });
+
+  clearSelectionButton.addEventListener("click", clearSelection);
+  clearToolbarSelectionButton.addEventListener("click", clearSelection);
+
   clearFilterButton.addEventListener("click", () => {
-    const hasActiveFilter = activeFilter !== "all" || lastSevenDaysOnly;
+    const hasActiveFilter =
+      activeFilter !== "all" ||
+      activeCategoryId !== "all" ||
+      lastSevenDaysOnly;
     activeFilter = "all";
+    activeCategoryId = "all";
     lastSevenDaysOnly = false;
+    categoryFilterSelect.value = "all";
     lastSevenDaysToggle.checked = false;
+    selectedEntryIds.clear();
+    syncSelectionControls();
     if (hasActiveFilter) {
       renderTransactions({ animateFilter: true });
     }
