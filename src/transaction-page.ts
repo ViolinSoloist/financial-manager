@@ -178,6 +178,37 @@ function formatEntryCount(count: number): string {
   return `${count} ${count === 1 ? "lançamento" : "lançamentos"}`;
 }
 
+export function formatSelectedDays(dates: readonly string[]): string | null {
+  const days = [...new Set(dates.map((date) => Number(date.slice(8, 10))))]
+    .filter(Number.isFinite)
+    .sort((left, right) => left - right);
+  if (days.length === 0) {
+    return null;
+  }
+
+  const parts: string[] = [];
+  for (let index = 0; index < days.length; ) {
+    let end = index;
+    while (end + 1 < days.length && days[end + 1] === days[end]! + 1) {
+      end += 1;
+    }
+    if (end - index >= 2) {
+      parts.push(`${days[index]} a ${days[end]}`);
+    } else {
+      for (let dayIndex = index; dayIndex <= end; dayIndex += 1) {
+        parts.push(String(days[dayIndex]));
+      }
+    }
+    index = end + 1;
+  }
+
+  const dayList =
+    parts.length === 1
+      ? parts[0]!
+      : `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}`;
+  return `${days.length === 1 ? "Dia" : "Dias"} ${dayList}`;
+}
+
 function pulseElement(element: HTMLElement): void {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     return;
@@ -375,13 +406,13 @@ export function initializeTransactionPage(
   );
   resultCount.before(monthToolbar);
   const removeSelectedButton = makeButton(
-    "Remover selecionados",
+    "Remover",
     "ledger-remove-selected",
     "Remover os lançamentos atualmente selecionados",
   );
   removeSelectedButton.hidden = true;
   const clearToolbarSelectionButton = makeButton(
-    "Desmarcar todos",
+    "Desmarcar tudo",
     "ledger-clear-toolbar-selection",
     "Desmarcar todas as transações selecionadas",
   );
@@ -539,7 +570,7 @@ export function initializeTransactionPage(
   const selectionCount = document.createElement("span");
   selectionCount.className = "ledger-selection-count";
   const clearSelectionButton = makeButton(
-    "Desmarcar todos",
+    "Desmarcar tudo",
     "ledger-clear-selection",
     "Desmarcar todas as transações selecionadas",
   );
@@ -813,10 +844,13 @@ export function initializeTransactionPage(
   let activeFilter: LedgerFilter = "all";
   let activeCategoryId = "all";
   const selectedEntryIds = new Set<string>();
-  let currentRecorteEntries: readonly Pick<
-    FinancialEntry,
-    "id" | "categoryId" | "direction" | "amountCents"
-  >[] = [];
+  let currentRecorteEntries: readonly {
+    id: string;
+    categoryId: string;
+    direction: TransactionDirection;
+    amountCents: FinancialEntry["amountCents"];
+    date?: string;
+  }[] = [];
   let currentSummaryPeriodLabel: string | null = null;
   let currentSummaryShowEmptyPeriod = false;
   let currentSummaryDayOptions: ReadonlyArray<{ date: string; count: number }> = [];
@@ -1118,6 +1152,26 @@ export function initializeTransactionPage(
       selectedEntryIds.size > 0 &&
       currentRecorteEntries.length > 0 &&
       selectedEntryIds.size === currentRecorteEntries.length;
+    const fullySelectedDayDates = currentSummaryDayOptions
+      .filter((day) =>
+        day.count > 0 &&
+        selectedEntries.filter((entry) => entry.date === day.date).length ===
+          day.count,
+      )
+      .map((day) => day.date)
+      .sort();
+    let selectionTitle: string | null = null;
+    if (fullySelectedDayDates.length > 0) {
+      const fullDayIds = new Set(fullySelectedDayDates);
+      const partiallySelectedCount = selectedEntries.filter(
+        (entry) => !entry.date || !fullDayIds.has(entry.date),
+      ).length;
+      const dayText = formatSelectedDays(fullySelectedDayDates);
+      selectionTitle =
+        partiallySelectedCount === 0
+          ? dayText
+          : `${formatEntryCount(selectedEntries.length)} · ${dayText ?? ""}`;
+    }
     syncSummaryPanel(
       currentSummaryPeriodLabel,
       selectedEntryIds.size > 0
@@ -1127,6 +1181,7 @@ export function initializeTransactionPage(
       currentSummaryToday,
       currentSummaryShowEmptyPeriod,
       selectedEntryIds.size > 0 && !allScopeEntriesSelected,
+      selectionTitle,
     );
   }
 
@@ -1140,6 +1195,7 @@ export function initializeTransactionPage(
     today: string,
     showEmptyPeriod: boolean,
     isSelectionSummary = false,
+    selectionTitle: string | null = null,
   ): void {
     if (!periodLabel || (periodEntries.length === 0 && !showEmptyPeriod)) {
       summaryPanel.hidden = true;
@@ -1157,7 +1213,8 @@ export function initializeTransactionPage(
         ? "Resumo da semana"
         : "Resumo do mês";
     const nextSummaryTitle = isSelectionSummary
-      ? `${selectedEntryIds.size} ${selectedEntryIds.size === 1 ? "lançamento" : "lançamentos"}`
+      ? (selectionTitle ??
+        `${selectedEntryIds.size} ${selectedEntryIds.size === 1 ? "lançamento" : "lançamentos"}`)
       : formatMonthSummaryLabel(periodLabel);
     if (summaryMonthTitle.textContent !== nextSummaryTitle) {
       summaryMonthTitle.textContent = nextSummaryTitle;
